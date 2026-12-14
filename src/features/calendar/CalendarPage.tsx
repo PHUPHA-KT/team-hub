@@ -196,7 +196,7 @@ function CalendarView({ me }: { me: Me }) {
         data-draggable={movable ? 'true' : undefined}
         title={title}
         onDoubleClick={movable ? () => setEditId(s.id) : undefined}
-        className={`truncate rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
+        className={`line-clamp-2 break-all rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
       >
         <span>{prefix}{paused ? '⏸ ' : ''}{chipText(s)}</span>
         {multi && <span className="ml-1 text-muted-foreground">×{weekEpCount(s)}/สัปดาห์</span>}
@@ -237,12 +237,16 @@ function CalendarView({ me }: { me: Me }) {
     ...members.map((m) => ({ pid: m.personId, label: m.name, items: stories.filter((s) => s.personId === m.personId), dropTarget: true })),
     ...(unassignedCard.length > 0 ? [{ pid: UNASSIGNED, label: '❔ ยังไม่ระบุคนทำ', items: unassignedCard, dropTarget: false }] : []),
   ]
-  const cols = { gridTemplateColumns: `minmax(9rem,11rem) repeat(${gridDays.length}, minmax(7.5rem,1fr))` }
+  const cols = {
+    gridTemplateColumns: `minmax(8rem,10rem) repeat(${gridDays.length}, minmax(0,1fr))`,
+    // Columns share the page width; below this the grid scrolls sideways instead of squeezing chips.
+    minWidth: `${8 + gridDays.length * 6.5}rem`,
+  }
   const todayTint = (d: DayName) => (d === today ? 'bg-primary/5' : '')
 
   const renderTeamGrid = () => (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
-      <div className="grid min-w-max text-sm" style={cols} data-testid="team-grid">
+      <div className="grid text-sm" style={cols} data-testid="team-grid">
         <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">คน</div>
         {gridDays.map((d) => (
           <div
@@ -306,7 +310,7 @@ function CalendarView({ me }: { me: Me }) {
               <header className={`flex items-center justify-between gap-2 px-3 py-1.5 text-sm font-semibold ${isToday ? 'bg-primary/10' : ''}`}>
                 <span>{title}</span>
                 <span className="text-xs font-normal text-muted-foreground">
-                  {isToday ? `${done}/${here.length} ทำแล้ว` : here.length === 0 ? 'ว่าง' : `${here.length} เรื่อง`}
+                  {here.length === 0 ? 'ว่าง' : isToday ? `${done}/${here.length} ทำแล้ว` : `${here.length} เรื่อง`}
                 </span>
               </header>
               <div className="grid gap-1 p-2">
