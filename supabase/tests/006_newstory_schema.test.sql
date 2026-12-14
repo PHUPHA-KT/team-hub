@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(35);
 
 -- code_keys
 select is(public.code_keys('7-18-44'), array['s:18-44'], 'code_keys 7-18-44');
@@ -10,6 +10,7 @@ select is(public.code_keys('ชื่อเรื่อง'), array['c:ชื่
 select is(public.code_keys(''), array[]::text[], 'code_keys empty');
 select is(public.code_keys('18-27x'), array['s:18-27'], 'code_keys 18-27x');
 select is(public.code_keys('118-2'), array['c:118-2'], 'code_keys 118-2 is not series 18');
+select is(public.code_keys('18-๑๒'), array['c:18-๑๒'], 'code_keys: Thai digits are not series numbers');
 
 -- tables
 select has_table('public', 'schedule_entries', 'schedule_entries exists');
@@ -71,13 +72,55 @@ select is((select code_keys from public.new_stories where id = 'f2000000-0000-00
 select is((select code_keys from public.stories where id = 'd1000000-0000-0000-0000-0000000000a1'),
   array['s:18-99'], 'code_keys generated on stories');
 
--- audit
+-- audit (only rows this test inserted)
 select is((select count(*)::int from public.audit_log where table_name = 'new_stories' and action = 'insert'
-  and team_id = 'c0000000-0000-0000-0000-000000000001'), 4, 'new_stories inserts audited (incl. seed)');
+  and diff ->> 'code' in ('18-58', '18-60', '18-61')), 3, 'new_stories inserts audited');
 insert into public.new_story_ticks (new_story_id, person_id)
 values ('f2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000003');
 select is((select team_id from public.audit_log where table_name = 'new_story_ticks' and action = 'insert'
   order by id desc limit 1), 'c0000000-0000-0000-0000-000000000001'::uuid, 'tick audit derives team_id');
+
+-- update path: only newly added keys are checked (pre-existing clashes can still be edited)
+set local session_replication_role = replica;
+insert into public.stories (id, team_id, name, code) values
+  ('d1000000-0000-0000-0000-0000000000b1', 'c0000000-0000-0000-0000-000000000001', 'clash a', '7-18-44'),
+  ('d1000000-0000-0000-0000-0000000000b2', 'c0000000-0000-0000-0000-000000000002', 'clash b', '3-18-44');
+set local session_replication_role = origin;
+select lives_ok($$update public.stories set code = code, name = 'renamed'
+  where id = 'd1000000-0000-0000-0000-0000000000b1'$$, 'editing a story with a pre-existing clash succeeds');
+select throws_ok($$update public.stories set code = '7-18-58'
+  where id = 'd1000000-0000-0000-0000-0000000000b1'$$,
+  '23505', 'รหัสนี้มีอยู่แล้ว', 'changing code to a key held by another chain is rejected');
+select lives_ok($$update public.new_stories set code = '18-28-renamed', link = 'https://example.com/y'
+  where id = 'f0000000-0000-0000-0000-000000000011'$$, 'same-chain update keeping the key succeeds');
+
+-- team_notes.updated_by follows the caller on update
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000002', true);
+update public.team_notes set text = 'แก้ไข' where team_id = 'c0000000-0000-0000-0000-000000000001';
+select is((select updated_by from public.team_notes where team_id = 'c0000000-0000-0000-0000-000000000001'),
+  'a0000000-0000-0000-0000-000000000002'::uuid, 'team_notes.updated_by set on update');
+select set_config('request.jwt.claim.sub', '', true);
+
+-- claims hold for non-superusers too (RLS must not hide rows from the check)
+create function public.act_as(p_email text) returns void
+language plpgsql as $f$
+declare v_id uuid;
+begin
+  reset role;
+  select id into strict v_id from auth.users where email = p_email;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', v_id::text, true);
+  set local role authenticated;
+end;
+$f$;
+grant execute on function public.act_as(text) to authenticated, anon;
+select act_as('lead1@test.local');
+select throws_ok($$insert into public.stories (team_id, name, code)
+  values ('c0000000-0000-0000-0000-000000000001', 'dup', '9-18-28')$$,
+  '23505', 'รหัสนี้มีอยู่แล้ว', 'lead insert cannot duplicate a key held by rows it cannot see');
+select lives_ok($$insert into public.stories (team_id, name, code)
+  values ('c0000000-0000-0000-0000-000000000001', 'ok', '9-18-77')$$, 'lead insert of a free code succeeds');
+reset role;
 
 -- realtime
 select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'

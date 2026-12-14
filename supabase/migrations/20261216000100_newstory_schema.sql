@@ -17,7 +17,7 @@ begin
     return '{}';
   end if;
   foreach v_series in array array['18', '11'] loop
-    for v_m in select regexp_matches(v_code, '(?:^|-)' || v_series || '-(\d+)(?!\d)', 'g') loop
+    for v_m in select regexp_matches(v_code, '(?:^|-)' || v_series || '-([0-9]+)(?![0-9])', 'g') loop
       v_n := ltrim(v_m[1], '0');
       if v_n = '' then v_n := '0'; end if;
       v_keys := v_keys || ('s:' || v_series || '-' || v_n);
@@ -119,12 +119,20 @@ $$;
 
 -- ── claims: a key may be held only within one chain (soft-deleted rows count) ─
 -- Uses code_keys(NEW.code): the generated column is not computed yet in BEFORE triggers.
+-- security definer: RLS must not hide other teams' rows from the checks.
+-- On UPDATE only keys that are new relative to OLD.code are checked (and locked), so rows that
+-- already clash can still be edited.
 create function public.claim_code_keys() returns trigger
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
 declare
   k text;
+  v_old text[] := '{}';
 begin
+  if tg_op = 'UPDATE' then
+    v_old := public.code_keys(old.code);
+  end if;
   foreach k in array public.code_keys(new.code) loop
+    continue when k = any (v_old);
     perform pg_advisory_xact_lock(hashtext('code:' || k));
     if exists (select 1 from public.stories x where k = any (x.code_keys) and x.chain_id <> new.chain_id and x.id <> new.id)
       or exists (select 1 from public.new_stories x where k = any (x.code_keys) and x.chain_id <> new.chain_id and x.id <> new.id)
@@ -136,6 +144,7 @@ begin
   return new;
 end;
 $$;
+revoke all on function public.claim_code_keys() from public, anon, authenticated;
 
 -- Trigger names order alphabetically: a_ (chain) runs before b_ (claim).
 create trigger a_set_chain_id_ins before insert on public.stories
@@ -177,8 +186,16 @@ create trigger schedule_entries_touch before update on public.schedule_entries
   for each row execute function public.touch_updated_at();
 create trigger new_stories_touch before update on public.new_stories
   for each row execute function public.touch_updated_at();
+create function public.team_notes_touch() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at := now();
+  new.updated_by := auth.uid();
+  return new;
+end;
+$$;
 create trigger team_notes_touch before update on public.team_notes
-  for each row execute function public.touch_updated_at();
+  for each row execute function public.team_notes_touch();
 
 -- ── audit ───────────────────────────────────────────────────────────────────
 create or replace function public.audit_row() returns trigger
