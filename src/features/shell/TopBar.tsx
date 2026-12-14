@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { usePrefs } from './usePrefs'
+import { BackupChip } from './BackupChip'
 
 export function TopBar({ me }: { me: Me }) {
   const { prefs, setPrefs } = usePrefs()
@@ -52,7 +53,8 @@ export function TopBar({ me }: { me: Me }) {
           e.currentTarget.value = ''
         }}
       />
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-3">
+        <BackupChip />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
             {me.person?.name ?? me.email}

@@ -11,7 +11,7 @@ export function AdminLayout() {
   const tabs = [
     { to: '/admin/teams', label: 'ทีม' },
     { to: '/admin/people', label: 'คน' },
-    ...(me.isAdmin ? [{ to: '/admin/accounts', label: 'บัญชี' }, { to: '/admin/coins', label: 'เหรียญ' }] : []),
+    ...(me.isAdmin ? [{ to: '/admin/accounts', label: 'บัญชี' }, { to: '/admin/coins', label: 'เหรียญ' }, { to: '/admin/data', label: 'ข้อมูล' }] : []),
   ]
   return (
     <div className="flex flex-col gap-4">

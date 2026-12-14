@@ -141,11 +141,27 @@ describe('AccountsPage', () => {
     expect(updates).toHaveLength(0)
   })
 
-  test('toggling backup updates profiles', async () => {
+  test('toggling backup on a member calls admin_set_backup', async () => {
     renderPage()
     await screen.findByText('lead1@test.local')
     await userEvent.click(screen.getByLabelText('สำรอง lead1@test.local'))
-    await waitFor(() => { expect(updates).toContainEqual({ is_backup: true }); expect(eqs).toEqual(['u2']) })
+    await waitFor(() => expect(rpcCalls).toContainEqual(['admin_set_backup', { p_user: 'u2', p_on: true }]))
+    expect(updates).toHaveLength(0)
+  })
+
+  test('an admin account has no backup switch', async () => {
+    renderPage()
+    await screen.findByText('admin@test.local')
+    expect(screen.queryByLabelText('สำรอง admin@test.local')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('สำรอง lead1@test.local')).toBeInTheDocument()
+  })
+
+  test('backup RPC error is toasted', async () => {
+    state.rpcError = { message: 'เฉพาะแอดมิน' }
+    renderPage()
+    await screen.findByText('lead1@test.local')
+    await userEvent.click(screen.getByLabelText('สำรอง lead1@test.local'))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('เฉพาะแอดมิน'))
   })
 
   test('removing the last admin shows the server error as a toast', async () => {
@@ -161,7 +177,7 @@ describe('AccountsPage', () => {
     state.updateRows = []
     renderPage()
     await screen.findByText('lead1@test.local')
-    await userEvent.click(screen.getByLabelText('สำรอง lead1@test.local'))
+    await userEvent.click(screen.getByLabelText('แอดมิน lead1@test.local'))
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('แก้ได้เฉพาะแอดมิน'))
   })
 

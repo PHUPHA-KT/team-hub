@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -9,7 +9,17 @@ import { TopBar } from './TopBar'
 vi.mock('./usePrefs', () => ({
   usePrefs: () => ({ prefs: { theme: 'dark', viewTeamId: null, autoToday: false }, setPrefs: vi.fn().mockResolvedValue(undefined) }),
 }))
-vi.mock('@/lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
+const backupRow: { at: string | null } = { at: null }
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    auth: { signOut: vi.fn() },
+    from: () => ({
+      select: () => ({
+        maybeSingle: () => Promise.resolve({ data: backupRow.at ? { at: backupRow.at, counts: {} } : null, error: null }),
+      }),
+    }),
+  },
+}))
 
 const me: Me = { userId: 'u', email: 'a@test.local', isAdmin: false, isBackup: false, person: null, teams: [] }
 
@@ -42,5 +52,24 @@ describe('TopBar search', () => {
     const user = setup()
     await user.type(screen.getByLabelText('ค้นหา'), '{Enter}')
     expect(screen.getByTestId('loc').textContent).toBe('/')
+  })
+})
+
+describe('TopBar backup chip', () => {
+  const NOW = new Date('2026-12-20T05:00:00Z')
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
+  afterEach(() => { vi.useRealTimers(); backupRow.at = null })
+
+  test('shows the warning when the last backup is 40 h old', async () => {
+    backupRow.at = new Date(NOW.getTime() - 40 * 3600e3).toISOString()
+    setup()
+    expect(await screen.findByText('backup ล่าสุด 40 ชม.ก่อน')).toBeInTheDocument()
+  })
+
+  test('hides the chip when the backup is 2 h old', async () => {
+    backupRow.at = new Date(NOW.getTime() - 2 * 3600e3).toISOString()
+    setup()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(/backup ล่าสุด/)).not.toBeInTheDocument()
   })
 })

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { usePeople } from '../people/api'
-import { linkAccount, setAccountFlags, useAccounts, type AccountRow } from './api'
+import { linkAccount, setAccountFlags, useAccounts, useSetBackup, type AccountRow } from './api'
 
 const selectClass = 'h-8 rounded-md border border-input bg-background px-2 text-sm'
 
@@ -70,6 +70,7 @@ export function AccountsPage() {
   const isAdmin = !!me?.isAdmin
   const { data: accounts, isLoading, error } = useAccounts(isAdmin)
   const { data: people } = usePeople()
+  const setBackup = useSetBackup()
   const [demoting, setDemoting] = useState<AccountRow | null>(null)
   const [moving, setMoving] = useState<{ account: AccountRow; personId: string; personName: string; holder: AccountRow } | null>(null)
 
@@ -137,12 +138,14 @@ export function AccountsPage() {
                   />
                 </TableCell>
                 <TableCell>
-                  <input
-                    type="checkbox"
-                    aria-label={`สำรอง ${a.email}`}
-                    checked={a.is_backup}
-                    onChange={(e) => void setAccountFlags(a.user_id, { is_backup: e.target.checked })}
-                  />
+                  {!a.is_admin && (
+                    <input
+                      type="checkbox"
+                      aria-label={`สำรอง ${a.email}`}
+                      checked={a.is_backup}
+                      onChange={(e) => setBackup.mutate({ userId: a.user_id, on: e.target.checked })}
+                    />
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{formatSignIn(a.last_sign_in_at)}</TableCell>
               </TableRow>

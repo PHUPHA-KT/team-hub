@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useMutation, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { queryClient } from '@/lib/queryClient'
@@ -44,10 +44,22 @@ export async function linkAccount(userId: string, personId: string | null): Prom
   return error ? fail(error.message) : done()
 }
 
-export async function setAccountFlags(userId: string, flags: { is_admin?: boolean; is_backup?: boolean }): Promise<boolean> {
+export async function setAccountFlags(userId: string, flags: { is_admin?: boolean }): Promise<boolean> {
   const { data, error } = await supabase.from('profiles').update(flags).eq('user_id', userId).select('user_id')
   if (error) return fail(error.message)
   // RLS filters rows it won't let us touch without raising, so an empty result means nothing changed.
   if (!data || data.length === 0) return fail('แก้ได้เฉพาะแอดมิน')
   return done()
+}
+
+/** Turns the backup role on/off for a non-admin account (admin only; server refuses admin accounts). */
+export function useSetBackup() {
+  return useMutation({
+    mutationFn: async ({ userId, on }: { userId: string; on: boolean }) => {
+      const { error } = await supabase.rpc('admin_set_backup', { p_user: userId, p_on: on })
+      if (error) throw error
+    },
+    onError: (e: Error) => { toast.error(e.message) },
+    onSettled: () => done(),
+  })
 }

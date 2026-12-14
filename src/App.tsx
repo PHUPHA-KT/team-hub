@@ -8,6 +8,7 @@ import { AdminLayout } from '@/features/admin/AdminLayout'
 import { TeamsPage } from '@/features/admin/teams/TeamsPage'
 import { PeoplePage } from '@/features/admin/people/PeoplePage'
 import { AccountsPage } from '@/features/admin/accounts/AccountsPage'
+import { DataPage } from '@/features/admin/data/DataPage'
 import { CoinSettingsPage } from '@/features/admin/coins/CoinSettingsPage'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
@@ -61,6 +62,7 @@ export default function App() {
                 <Route path="people" element={<PeoplePage />} />
                 <Route path="accounts" element={<AccountsPage />} />
                 <Route path="coins" element={<CoinSettingsPage />} />
+                <Route path="data" element={<DataPage />} />
                 <Route path="*" element={<ComingSoon />} />
               </Route>
               <Route path="*" element={<ComingSoon />} />
