@@ -33,7 +33,8 @@ function Section({ title, children, testId }: { title: string; children: React.R
   )
 }
 
-function MyBacklogCard({ story, mine, personId, nameOf }: { story: Story; mine: BacklogEp[]; personId: string; nameOf: (id: string | null) => string }) {
+function MyBacklogCard({ story, mine, personId, nameOf, me }: { story: Story; mine: BacklogEp[]; personId: string; nameOf: (id: string | null) => string; me: Me }) {
+  const readOnly = me.isBackup || !(me.isAdmin || me.teams.some((t) => t.teamId === story.teamId))
   const finish = useFinishEp()
   const owner = nameOf(story.personId)
   return (
@@ -46,9 +47,11 @@ function MyBacklogCard({ story, mine, personId, nameOf }: { story: Story; mine: 
       {mine.map((ep) => (
         <span key={ep.id} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs">
           {ep.ep}
-          <button type="button" aria-label={`ทำ${epLabel(ep.ep)} เสร็จแล้ว`} className="text-muted-foreground hover:text-foreground" onClick={() => void finish(story, ep)}>
-            ✕
-          </button>
+          {!readOnly && (
+            <button type="button" aria-label={`ทำ${epLabel(ep.ep)} เสร็จแล้ว`} className="text-muted-foreground hover:text-foreground" onClick={() => void finish(story, ep)}>
+              ✕
+            </button>
+          )}
         </span>
       ))}
     </div>
@@ -113,7 +116,7 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
         {myBacklog.length === 0 ? (
           <p className="text-sm text-muted-foreground">ไม่มีตอนค้าง</p>
         ) : (
-          myBacklog.map(({ s, mine }) => <MyBacklogCard key={s.id} story={s} mine={mine} personId={personId} nameOf={nameOf} />)
+          myBacklog.map(({ s, mine }) => <MyBacklogCard key={s.id} story={s} mine={mine} personId={personId} nameOf={nameOf} me={me} />)
         )}
       </Section>
 

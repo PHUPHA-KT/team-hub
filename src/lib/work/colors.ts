@@ -52,6 +52,9 @@ export const SOURCE_COLORS: Record<string, Swatch> = {
 }
 export const SOURCE_UNKNOWN: Swatch = { bg: '#f1f3f6', fg: '#5b6472' }
 
+/** Text colour on the backlog count badge. */
+export const BACKLOG_COUNT_FG = '#ffffff'
+
 /** Backlog count badge colour: >=10, >=6, >=3, else. */
 export function backlogCountColor(n: number): string {
   if (n >= 10) return '#641e16'

@@ -1,5 +1,5 @@
 import type { BacklogEp, Story } from '@/features/work/types'
-import { backlogCountColor } from '@/lib/work/colors'
+import { BACKLOG_COUNT_FG, backlogCountColor } from '@/lib/work/colors'
 import { epLabel } from '@/lib/work/episodes'
 import { backlogByOwner, hasForeignBacklog } from '@/lib/work/stories'
 import { useFinishEp } from './useFinishEp'
@@ -40,7 +40,7 @@ export function BacklogChips({ story, nameOf, readOnly }: BacklogChipsProps) {
       {backlogByOwner(story).map((g, i) => (
         <div key={g.ownerId ?? 'none'} className="flex flex-wrap items-center gap-1">
           {i === 0 && (
-            <span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ background: backlogCountColor(story.backlog.length) }}>
+            <span className="rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: backlogCountColor(story.backlog.length), color: BACKLOG_COUNT_FG }}>
               ค้าง {story.backlog.length} ตอน
             </span>
           )}

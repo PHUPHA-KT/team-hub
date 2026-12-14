@@ -208,3 +208,12 @@ describe('filterStories', () => {
     expect(ids({ dayFilter: 'ตามวันที่' })).toEqual(['b'])
   })
 })
+
+describe('sourceInfo prototype-key hosts', () => {
+  it.each(['https://__proto__/x', 'https://constructor/x', 'https://toString/x'])('%s is an unknown string label', (u) => {
+    const r = sourceInfo(u)
+    expect(r).not.toBeNull()
+    expect(typeof r!.label).toBe('string')
+    expect(r!.known).toBe(false)
+  })
+})

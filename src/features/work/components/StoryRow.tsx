@@ -68,7 +68,7 @@ function DropBadge({ story, onClick }: { story: Story; onClick?: () => void }) {
 export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, onOpenMenu, droppedMode, onUndrop, onEdit, onDelete, onChangeDrop, nameOf = () => '', extra }: StoryRowProps) {
   const days = itemDays(story)
   const paused = isPaused(story.pauseUntil)
-  const readOnly = me.isBackup
+  const readOnly = me.isBackup || !(me.isAdmin || me.teams.some((t) => t.teamId === story.teamId))
   const name = displayName(story)
 
   return (

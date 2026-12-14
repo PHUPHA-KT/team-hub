@@ -118,6 +118,12 @@ describe('TodayPage', () => {
     expect(finishBacklog).toHaveBeenCalledWith('b1')
   })
 
+  test('backup does not get the finish ✕', () => {
+    setup({ ...baseMe, isBackup: true })
+    const section = screen.getByTestId('my-backlog')
+    expect(within(section).queryByRole('button', { name: 'ทำตอน 8 เสร็จแล้ว' })).not.toBeInTheDocument()
+  })
+
   test('shows the stub section and the empty state', () => {
     storyState.stories = [others]
     setup(baseMe)

@@ -8,6 +8,7 @@ import { AdminLayout } from '@/features/admin/AdminLayout'
 import { TeamsPage } from '@/features/admin/teams/TeamsPage'
 import { PeoplePage } from '@/features/admin/people/PeoplePage'
 import { AccountsPage } from '@/features/admin/accounts/AccountsPage'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
 import { UndoProvider } from '@/features/work/undo'
 import { PromptProvider } from '@/features/work/components/PromptDialog'
@@ -27,6 +28,7 @@ export default function App() {
           <UndoProvider>
           <PromptProvider>
           <ConfirmProvider>
+          <ErrorBoundary>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<AppShell />}>
@@ -44,6 +46,7 @@ export default function App() {
               <Route path="*" element={<ComingSoon />} />
             </Route>
           </Routes>
+          </ErrorBoundary>
           </ConfirmProvider>
           </PromptProvider>
           </UndoProvider>

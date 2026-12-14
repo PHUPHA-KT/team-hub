@@ -57,7 +57,7 @@ export function safeUrl(url: string): string {
   return '#'
 }
 
-const KNOWN_HOSTS: Record<string, string> = {
+const KNOWN_HOSTS = new Map<string, string>(Object.entries({
   'lezhin.com': 'LZ',
   'ridibooks.com': 'RIDI',
   'page.kakao.com': 'KKO',
@@ -67,7 +67,7 @@ const KNOWN_HOSTS: Record<string, string> = {
   'en-thunderscans.com': 'THS',
   'vortexscans.org': 'VTX',
   'asurascans.com': 'ASR',
-}
+}))
 const SECOND_LEVEL = new Set(['co', 'com', 'net', 'org', 'ac', 'go', 'or', 'ne'])
 
 function hostOf(url: string): string | null {
@@ -81,7 +81,7 @@ function hostOf(url: string): string | null {
 export function sourceInfo(url: string): { label: string; known: boolean } | null {
   const host = hostOf(url)
   if (!host) return null
-  const known = KNOWN_HOSTS[host]
+  const known = KNOWN_HOSTS.get(host)
   if (known) return { label: known, known: true }
   const parts = host.split('.')
   parts.pop() // TLD
