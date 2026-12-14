@@ -42,11 +42,35 @@ function ConfirmMove({ target, onClose }: {
   )
 }
 
+function ConfirmSelfDemote({ account, onClose }: { account: AccountRow; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  async function go() {
+    setBusy(true)
+    const ok = await setAccountFlags(account.user_id, { is_admin: false })
+    setBusy(false)
+    if (ok) onClose()
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>ถอดสิทธิ์แอดมินของตัวเอง? จะเข้าหน้านี้ไม่ได้อีก</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>ยกเลิก</Button>
+          <Button variant="destructive" onClick={go} disabled={busy}>ถอดสิทธิ์</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function AccountsPage() {
   const { data: me } = useMe()
   const isAdmin = !!me?.isAdmin
   const { data: accounts, isLoading, error } = useAccounts(isAdmin)
   const { data: people } = usePeople()
+  const [demoting, setDemoting] = useState<AccountRow | null>(null)
   const [moving, setMoving] = useState<{ account: AccountRow; personId: string; personName: string; holder: AccountRow } | null>(null)
 
   if (!me) return null
@@ -86,8 +110,6 @@ export function AccountsPage() {
         <TableBody>
           {accounts.map((a) => {
             const list = people ?? []
-            // The current person may be missing from the live list (e.g. soft-deleted); keep it selectable so the value is truthful.
-            const orphan = a.person_id && !list.some((p) => p.id === a.person_id)
             return (
               <TableRow key={a.user_id}>
                 <TableCell>{a.email}</TableCell>
@@ -100,7 +122,6 @@ export function AccountsPage() {
                     onChange={(e) => onPick(a, e.target.value)}
                   >
                     <option value="">— ไม่ผูก —</option>
-                    {orphan && <option value={a.person_id as string}>{a.person_name ?? a.person_id}</option>}
                     {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </TableCell>
@@ -109,7 +130,10 @@ export function AccountsPage() {
                     type="checkbox"
                     aria-label={`แอดมิน ${a.email}`}
                     checked={a.is_admin}
-                    onChange={(e) => void setAccountFlags(a.user_id, { is_admin: e.target.checked })}
+                    onChange={(e) => {
+                      if (!e.target.checked && a.user_id === me.userId) setDemoting(a)
+                      else void setAccountFlags(a.user_id, { is_admin: e.target.checked })
+                    }}
                   />
                 </TableCell>
                 <TableCell>
@@ -126,6 +150,7 @@ export function AccountsPage() {
           })}
         </TableBody>
       </Table>
+      {demoting && <ConfirmSelfDemote account={demoting} onClose={() => setDemoting(null)} />}
       {moving && <ConfirmMove target={moving} onClose={() => setMoving(null)} />}
     </div>
   )

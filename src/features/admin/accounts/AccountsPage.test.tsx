@@ -31,6 +31,7 @@ const accountRows = [
 
 const rpcCalls: [string, Record<string, unknown> | undefined][] = []
 const updates: Record<string, unknown>[] = []
+const eqs: string[] = []
 const state = { rpcError: null as { message: string } | null, updateError: null as { message: string } | null, updateRows: [{}] as unknown[] }
 
 vi.mock('@/lib/supabase', () => ({
@@ -42,7 +43,8 @@ vi.mock('@/lib/supabase', () => ({
     },
     from: () => ({
       update: (payload: Record<string, unknown>) => ({
-        eq: () => {
+        eq: (_c: string, id: string) => {
+          eqs.push(id)
           updates.push(payload)
           return { select: () => Promise.resolve({ data: state.updateError ? null : state.updateRows, error: state.updateError }) }
         },
@@ -66,6 +68,7 @@ beforeEach(() => {
   toastError.mockClear()
   rpcCalls.length = 0
   updates.length = 0
+  eqs.length = 0
   state.rpcError = null
   state.updateError = null
   state.updateRows = [{}]
@@ -116,14 +119,33 @@ describe('AccountsPage', () => {
     renderPage()
     await screen.findByText('lead1@test.local')
     await userEvent.click(screen.getByLabelText('แอดมิน lead1@test.local'))
-    await waitFor(() => expect(updates).toContainEqual({ is_admin: true }))
+    await waitFor(() => { expect(updates).toContainEqual({ is_admin: true }); expect(eqs).toEqual(['u2']) })
+  })
+
+  test('unticking your own admin flag needs confirmation first', async () => {
+    renderPage()
+    await screen.findByText('admin@test.local')
+    await userEvent.click(screen.getByLabelText('แอดมิน admin@test.local'))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('ถอดสิทธิ์แอดมินของตัวเอง? จะเข้าหน้านี้ไม่ได้อีก')
+    expect(updates).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'ถอดสิทธิ์' }))
+    await waitFor(() => expect(updates).toContainEqual({ is_admin: false }))
+    expect(eqs).toEqual(['u1'])
+  })
+
+  test('cancelling the self-demote confirm changes nothing', async () => {
+    renderPage()
+    await screen.findByText('admin@test.local')
+    await userEvent.click(screen.getByLabelText('แอดมิน admin@test.local'))
+    await userEvent.click(await screen.findByRole('button', { name: 'ยกเลิก' }))
+    expect(updates).toHaveLength(0)
   })
 
   test('toggling backup updates profiles', async () => {
     renderPage()
     await screen.findByText('lead1@test.local')
     await userEvent.click(screen.getByLabelText('สำรอง lead1@test.local'))
-    await waitFor(() => expect(updates).toContainEqual({ is_backup: true }))
+    await waitFor(() => { expect(updates).toContainEqual({ is_backup: true }); expect(eqs).toEqual(['u2']) })
   })
 
   test('removing the last admin shows the server error as a toast', async () => {
@@ -131,6 +153,7 @@ describe('AccountsPage', () => {
     renderPage()
     await screen.findByText('admin@test.local')
     await userEvent.click(screen.getByLabelText('แอดมิน admin@test.local'))
+    await userEvent.click(await screen.findByRole('button', { name: 'ถอดสิทธิ์' }))
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('ต้องมีแอดมินอย่างน้อย 1 คน'))
   })
 

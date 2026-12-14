@@ -39,6 +39,7 @@ async function done(): Promise<true> {
 
 /** Link an account to a person, or unlink with null. Resolves true on success; toasts and resolves false on error. */
 export async function linkAccount(userId: string, personId: string | null): Promise<boolean> {
+  // null is valid at runtime (unlinks); the generated type wrongly says string.
   const { error } = await supabase.rpc('admin_link_account', { p_user: userId, p_person: personId as string })
   return error ? fail(error.message) : done()
 }
