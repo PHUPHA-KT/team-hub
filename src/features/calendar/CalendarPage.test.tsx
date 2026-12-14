@@ -113,4 +113,30 @@ describe('CalendarPage', () => {
     expect(setStatus).toHaveBeenNthCalledWith(1, 's2', 'พุธ', 'done')
     expect(setStatus).toHaveBeenNthCalledWith(2, 's2', 'อังคาร', 'pending')
   })
+
+  test('a failed status carry does not clear the original status', async () => {
+    storyState.statuses = { s2: { อังคาร: 'done' } }
+    setStatus.mockResolvedValueOnce(false)
+    const { user } = setup(lead)
+    await user.click(screen.getByTestId('chip-s2-อังคาร'))
+    await user.click(screen.getByTestId('cell-p1-พุธ'))
+    await waitFor(() => expect(setStatus).toHaveBeenCalledTimes(1))
+    expect(setStatus).not.toHaveBeenCalledWith('s2', 'อังคาร', 'pending')
+  })
+
+  test('with a selection, clicking another chip moves into its cell', async () => {
+    storyState.stories = [s1, { ...s2, id: 's3', code: '7-3', name: 'ของสมศรี', personId: 'p2', days: ['พุธ'] }]
+    const { user } = setup(lead)
+    await user.click(screen.getByTestId('chip-s1-จันทร์'))
+    await user.click(screen.getByTestId('chip-s3-พุธ'))
+    await waitFor(() =>
+      expect(reassignStory).toHaveBeenCalledWith('s1', { personId: 'p2', teamId: 't1', days: ['พุธ'], keepOldOwnerEps: false }),
+    )
+  })
+
+  test('tray chips carry the ❔ prefix', () => {
+    storyState.stories = [{ ...s1, personId: null }]
+    setup(lead)
+    expect(screen.getAllByText(/^❔ 7-1-เรื่องแรก/).length).toBeGreaterThan(0)
+  })
 })

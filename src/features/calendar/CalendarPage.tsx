@@ -117,15 +117,14 @@ function CalendarView({ me }: { me: Me }) {
     const prevStatus = carry ? statuses[story.id]?.[carry.from] : undefined
     const carried = carry && prevStatus ? carry : undefined
     if (carried && prevStatus) {
-      await setStatus(story.id, carried.to, prevStatus)
-      await setStatus(story.id, carried.from, 'pending') // R1: pending deletes without the days check
+      // Only clear the old key once the new one is stored (R1: pending deletes without the days check).
+      if (await setStatus(story.id, carried.to, prevStatus)) await setStatus(story.id, carried.from, 'pending')
     }
 
     undo.offer(`ย้าย "${nameOfStory(story)}" → ${nameOf(toPersonId)} · ${dayLabel(toDay)}`, async () => {
       if (!(await reassignStory(story.id, { ...before, keepOldOwnerEps: false }))) return false
       if (carried && prevStatus) {
-        await setStatus(story.id, carried.from, prevStatus)
-        await setStatus(story.id, carried.to, 'pending')
+        if (await setStatus(story.id, carried.from, prevStatus)) await setStatus(story.id, carried.to, 'pending')
       }
       return true
     })
@@ -133,7 +132,7 @@ function CalendarView({ me }: { me: Me }) {
 
   useCalendarDrag({ rootRef, selected, onSelect: setSelected, onDrop: (c, p, d) => void moveStory(c, p, d) })
 
-  const renderChip = (s: Story, day: DayName) => {
+  const renderChip = (s: Story, day: DayName, prefix = '') => {
     const movable = canMove(s)
     const paused = isPaused(s.pauseUntil)
     const multi = itemDays(s).length > 1
@@ -154,7 +153,7 @@ function CalendarView({ me }: { me: Me }) {
         onDoubleClick={movable ? () => setEditId(s.id) : undefined}
         className={`rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
       >
-        <span>{paused ? '⏸ ' : ''}{chipText(s)}</span>
+        <span>{prefix}{paused ? '⏸ ' : ''}{chipText(s)}</span>
         {multi && <span className="ml-1 text-muted-foreground">×{weekEpCount(s)}/สัปดาห์</span>}
         {byDate && <span className="ml-1 text-muted-foreground">📅 {s.monthDates.join('·')}</span>}
         {s.backlog.length > 0 && (
@@ -217,7 +216,7 @@ function CalendarView({ me }: { me: Me }) {
         <section className="grid gap-2 rounded-lg border border-dashed border-border p-3">
           <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่ · ❔ ยังไม่ระบุคนทำ <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</span></p>
           <div className="flex flex-wrap gap-1">
-            {tray.map((s) => renderChip(s, itemDays(s)[0]!))}
+            {tray.map((s) => renderChip(s, itemDays(s)[0]!, '❔ '))}
           </div>
         </section>
       )}

@@ -140,6 +140,13 @@ export function useCalendarDrag(opts: CalendarDragOptions): void {
       const chip = chipOf(e.target as Element)
       if (chip) {
         const ref = refOf(chip)
+        const cell = cellOf(chip)
+        if (selected && cell && !(selected.id === ref.id && selected.day === ref.day)) {
+          // A different chip while one is selected: the click means "move into this cell".
+          onSelect(null)
+          onDrop(selected, cell.dataset.cellPerson!, cell.dataset.cellDay as DayName)
+          return
+        }
         onSelect(selected && selected.id === ref.id && selected.day === ref.day ? null : ref)
         return
       }
@@ -153,6 +160,10 @@ export function useCalendarDrag(opts: CalendarDragOptions): void {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return
       cancelPress()
+      if (dragging) {
+        justDragged = true // the button is still down: swallow the click that follows its release
+        setTimeout(() => (justDragged = false), 400)
+      }
       endDrag()
       optsRef.current.onSelect(null)
     }
