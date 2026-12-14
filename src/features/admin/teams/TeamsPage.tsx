@@ -21,10 +21,16 @@ function TeamDialog({ team, isAdmin, onClose }: { team: Team | null; isAdmin: bo
   const [last, setLast] = useState(team?.splitLast ?? '')
   const [busy, setBusy] = useState(false)
 
+  // split_last is fixed and always goes last, so it never appears in the rotation
+  const rotation = order.filter((m) => m.personId !== last)
+
   const move = (i: number, d: -1 | 1) =>
     setOrder((o) => {
+      const vis = o.filter((m) => m.personId !== last)
+      const a = o.indexOf(vis[i])
+      const b = o.indexOf(vis[i + d])
       const next = [...o]
-      ;[next[i], next[i + d]] = [next[i + d], next[i]]
+      ;[next[a], next[b]] = [next[b], next[a]]
       return next
     })
 
@@ -32,7 +38,7 @@ function TeamDialog({ team, isAdmin, onClose }: { team: Team | null; isAdmin: bo
     if (!name.trim()) return
     setBusy(true)
     const ok = team
-      ? await updateTeam(team.id, { name: name.trim(), split_rotate: order.map((m) => m.personId), split_last: last || null })
+      ? await updateTeam(team.id, { name: name.trim(), split_rotate: rotation.map((m) => m.personId), split_last: last || null })
       : await createTeam(name)
     setBusy(false)
     if (ok) onClose()
@@ -52,13 +58,13 @@ function TeamDialog({ team, isAdmin, onClose }: { team: Team | null; isAdmin: bo
           {team && (
             <div className="flex flex-col gap-2">
               <Label>ลำดับแบ่งงาน</Label>
-              {order.length === 0 && <p className="text-sm text-muted-foreground">ทีมนี้ยังไม่มีสมาชิก</p>}
+              {rotation.length === 0 && <p className="text-sm text-muted-foreground">ทีมนี้ยังไม่มีสมาชิก</p>}
               <ol className="flex flex-col gap-1">
-                {order.map((m, i) => (
+                {rotation.map((m, i) => (
                   <li key={m.personId} className="flex items-center gap-2 text-sm">
                     <span className="flex-1">{m.name}</span>
                     <Button type="button" variant="outline" size="sm" aria-label={`เลื่อน ${m.name} ขึ้น`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
-                    <Button type="button" variant="outline" size="sm" aria-label={`เลื่อน ${m.name} ลง`} disabled={i === order.length - 1} onClick={() => move(i, 1)}>↓</Button>
+                    <Button type="button" variant="outline" size="sm" aria-label={`เลื่อน ${m.name} ลง`} disabled={i === rotation.length - 1} onClick={() => move(i, 1)}>↓</Button>
                   </li>
                 ))}
               </ol>
@@ -141,9 +147,11 @@ export function TeamsPage() {
               <TableCell>{t.name}</TableCell>
               <TableCell>{t.members.length}</TableCell>
               <TableCell>{t.members.filter((m) => m.role === 'lead').map((m) => m.name).join(', ') || '—'}</TableCell>
-              <TableCell className="flex justify-end gap-2">
-                {canEditTeam(me, t.id) && <Button variant="outline" size="sm" onClick={() => setEditing(t)}>แก้ไข</Button>}
-                {me.isAdmin && <Button variant="outline" size="sm" onClick={() => setDeleting(t)}>ลบ</Button>}
+              <TableCell>
+                <div className="flex justify-end gap-2">
+                  {canEditTeam(me, t.id) && <Button variant="outline" size="sm" onClick={() => setEditing(t)}>แก้ไข</Button>}
+                  {me.isAdmin && <Button variant="outline" size="sm" onClick={() => setDeleting(t)}>ลบ</Button>}
+                </div>
               </TableCell>
             </TableRow>
           ))}

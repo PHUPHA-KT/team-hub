@@ -11,11 +11,15 @@ vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success: vi.fn() } }))
 
+const updatePayloads: Record<string, unknown>[] = []
 const updateResult = { error: null as { message: string } | null }
 const teamRows = [
   {
     id: 't1', name: 'ทีม1', sort: 1, split_rotate: [], split_last: null, deleted_at: null,
-    team_members: [{ role: 'lead', person_id: 'p1', people: { id: 'p1', name: 'สมชาย', deleted_at: null } }],
+    team_members: [
+      { role: 'lead', person_id: 'p1', people: { id: 'p1', name: 'สมชาย', deleted_at: null } },
+      { role: 'member', person_id: 'p3', people: { id: 'p3', name: 'สมศรี', deleted_at: null } },
+    ],
   },
   {
     id: 't2', name: 'ทีม2', sort: 2, split_rotate: [], split_last: null, deleted_at: null,
@@ -26,7 +30,10 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => ({
       select: () => ({ is: () => ({ order: () => Promise.resolve({ data: teamRows, error: null }) }) }),
-      update: () => ({ eq: () => Promise.resolve(updateResult) }),
+      update: (p: Record<string, unknown>) => ({ eq: () => {
+        updatePayloads.push(p)
+        return Promise.resolve(updateResult)
+      } }),
       insert: () => Promise.resolve(updateResult),
     }),
   },
@@ -46,6 +53,7 @@ function renderPage() {
 
 beforeEach(() => {
   toastError.mockClear()
+  updatePayloads.length = 0
   updateResult.error = null
 })
 
@@ -89,5 +97,19 @@ describe('TeamsPage', () => {
     await user.type(await screen.findByLabelText('ชื่อทีม'), 'ทีม1')
     await user.click(screen.getByRole('button', { name: 'บันทึก' }))
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('ชื่อนี้มีอยู่แล้ว'))
+  })
+
+  test('fixed-last member is excluded from split_rotate', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('ทีม2')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'แก้ไข' }))
+    await user.selectOptions(await screen.findByLabelText('คนสุดท้ายคงที่'), 'p3')
+    expect(screen.queryByRole('button', { name: 'เลื่อน สมศรี ขึ้น' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(updatePayloads).toHaveLength(1))
+    expect(updatePayloads[0].split_last).toBe('p3')
+    expect(updatePayloads[0].split_rotate).toEqual(['p1'])
   })
 })
