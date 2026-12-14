@@ -38,11 +38,20 @@ vi.mock('@/lib/work/time', async (orig) => ({ ...(await orig<typeof import('@/li
 const storyState: { stories: Story[]; statuses: StatusMap } = { stories: [], statuses: {} }
 const setStatus = vi.fn(() => Promise.resolve(true))
 const setStoryLinks = vi.fn(() => Promise.resolve(true))
+const dropStory = vi.fn(() => Promise.resolve(true))
+const deleteStory = vi.fn(() => Promise.resolve(true))
+const pauseStory = vi.fn(() => Promise.resolve(true))
 vi.mock('@/features/work/api', () => ({
   useStories: () => ({ data: storyState.stories }),
   useStatuses: () => ({ data: storyState.statuses }),
   setStatus: (...a: unknown[]) => setStatus(...(a as [])),
   setStoryLinks: (...a: unknown[]) => setStoryLinks(...(a as [])),
+  dropStory: (...a: unknown[]) => dropStory(...(a as [])),
+  deleteStory: (...a: unknown[]) => deleteStory(...(a as [])),
+  pauseStory: (...a: unknown[]) => pauseStory(...(a as [])),
+  createStory: vi.fn(),
+  updateStory: vi.fn(),
+  reassignStory: vi.fn(),
   addBacklog: vi.fn(),
   finishBacklog: vi.fn(),
   unfinishBacklog: vi.fn(),
@@ -191,9 +200,11 @@ describe('RecurringPage', () => {
     prefsState.isLoaded = false
     const ui = () => (
       <UndoProvider>
-        <PromptProvider>
-          <RecurringPage />
-        </PromptProvider>
+        <ConfirmProvider>
+          <PromptProvider>
+            <RecurringPage />
+          </PromptProvider>
+        </ConfirmProvider>
       </UndoProvider>
     )
     const { rerender } = render(ui())
@@ -227,5 +238,62 @@ describe('RecurringPage', () => {
     await user.click(screen.getByRole('button', { name: 'สมศรี' }))
     row('s5', 'ศุกร์')
     noRow('s1', 'จันทร์')
+  })
+
+  test('+ เพิ่มเรื่อง opens the add dialog for a lead', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: '+ เพิ่มเรื่อง' }))
+    expect(screen.getByText('เพิ่มเรื่องประจำ')).toBeInTheDocument()
+  })
+
+  test('⋯ opens the menu; ✎ แก้ไข opens the edit dialog; ลบเรื่อง confirms then deletes', async () => {
+    const user = setup()
+    await user.click(within(row('s1', 'จันทร์')).getByRole('button', { name: 'แก้ไข / ดรอป / ลบ' }))
+    await user.click(screen.getByRole('button', { name: '✎ แก้ไข' }))
+    expect(screen.getByText('แก้ไขเรื่องประจำ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ยกเลิก' }))
+    await user.click(within(row('s1', 'จันทร์')).getByRole('button', { name: 'แก้ไข / ดรอป / ลบ' }))
+    await user.click(screen.getByRole('button', { name: '🗑 ลบเรื่อง' }))
+    expect(screen.getByText('ลบเรื่องนี้? (กู้คืนได้ใน 30 วัน)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ตกลง' }))
+    expect(deleteStory).toHaveBeenCalledWith('s1')
+  })
+
+  test('drop picker: LC drops with the reason', async () => {
+    const user = setup()
+    await user.click(within(row('s1', 'จันทร์')).getByRole('button', { name: 'แก้ไข / ดรอป / ลบ' }))
+    await user.click(screen.getByRole('button', { name: '⏏ ดรอปเรื่อง…' }))
+    await user.click(screen.getByRole('button', { name: /LC \(ถูกลิขสิทธิ์\)/ }))
+    expect(dropStory).toHaveBeenCalledWith('s1', 'lc')
+  })
+
+  test('dropped mode: row shows ↩ เอากลับ / ✎ / ✕; undrop leaves dropped mode and resets filters', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: /ดูเรื่องดรอป/ }))
+    const r = row('s3', 'อังคาร')
+    expect(within(r).getByRole('button', { name: 'แก้ไข' })).toBeInTheDocument()
+    expect(within(r).getByRole('button', { name: 'ลบเรื่อง' })).toBeInTheDocument()
+    expect(within(r).queryByRole('button', { name: 'แก้ไข / ดรอป / ลบ' })).toBeNull()
+    await user.click(within(r).getByRole('button', { name: '↩ เอากลับ' }))
+    expect(dropStory).toHaveBeenCalledWith('s3', null)
+    expect(await screen.findByRole('button', { name: /ดูเรื่องดรอป/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'อังคาร', pressed: true })).toBeInTheDocument()
+    expect(toastSuccess).toHaveBeenCalledWith('"ดรอปเงียบ" กลับมางานปกติแล้ว — อยู่ที่ สมชาย · อังคาร')
+  })
+
+  test('a member sees no add button and no ⋯', () => {
+    setup(member)
+    expect(screen.queryByRole('button', { name: '+ เพิ่มเรื่อง' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'แก้ไข / ดรอป / ลบ' })).toBeNull()
+  })
+
+  test('pause from the menu saves and offers undo', async () => {
+    const user = setup()
+    await user.click(within(row('s1', 'จันทร์')).getByRole('button', { name: 'แก้ไข / ดรอป / ลบ' }))
+    await user.click(screen.getByRole('button', { name: '⏸ พักชั่วคราว…' }))
+    await user.click(screen.getByRole('button', { name: '+2 สัปดาห์' }))
+    await user.click(screen.getByRole('button', { name: 'พัก' }))
+    expect(pauseStory).toHaveBeenCalledWith('s1', '2026-12-28')
+    expect(await screen.findByText('พัก "ชื่อ"')).toBeInTheDocument()
   })
 })

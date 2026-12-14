@@ -148,3 +148,8 @@ export function fmtShortDate(iso: string): string {
   const w = wall(new Date(iso))
   return `${w.getUTCDate()} ${TH_MON[w.getUTCMonth()]} ${be2(w.getUTCFullYear())}`
 }
+
+/** Calendar arithmetic on a YYYY-MM-DD string (no timezone involved). */
+export function addDaysYmd(ymd: string, days: number): string {
+  return ymdOfUtc(new Date(parseYmd(ymd).getTime() + days * DAY_MS))
+}

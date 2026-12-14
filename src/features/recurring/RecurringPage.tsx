@@ -11,8 +11,9 @@ import { BacklogDialog } from '@/features/work/components/BacklogDialog'
 import { StoryRow } from '@/features/work/components/StoryRow'
 import { isLeadOf } from '@/lib/permissions'
 import { PERSON_COLORS, PERSON_UNASSIGNED } from '@/lib/work/colors'
-import { filterStories, itemDays, pendingEpsByPerson, weekEpCount } from '@/lib/work/stories'
-import { DAY_ORDER, isDateToday, workDay } from '@/lib/work/time'
+import { filterStories, isEffectivelyDropped, itemDays, pendingEpsByPerson, weekEpCount } from '@/lib/work/stories'
+import { DAY_ORDER, WEEKDAYS, isDateToday, workDay } from '@/lib/work/time'
+import { StoryOverlays, useStoryActions, type Overlay } from './StoryOverlays'
 import { RecurringFilters, type FilterMember } from './RecurringFilters'
 
 export interface RecurringPageProps {
@@ -59,6 +60,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const [backlogStoryId, setBacklogStoryId] = useState<string | null>(null)
   const [showDropped, setShowDropped] = useState(false)
   const [showOnlyPending, setShowOnlyPending] = useState(false)
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
 
@@ -105,6 +107,16 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const resetPending = () => setShowOnlyPending(false)
   const setDay = (d: DayFilter) => { setDayFilterState(d); resetPending() }
   const setPerson = (p: string) => { setPersonFilter(p); resetPending() }
+
+  function undropped(s: Story) {
+    const first = s.days[0]
+    setShowDropped(false)
+    setShowOnlyPending(false)
+    setDayFilterState(first && (WEEKDAYS as readonly string[]).includes(first) ? first : 'ทั้งหมด')
+    lastAutoDay.current = null
+    setPersonFilter('ทั้งหมด')
+  }
+  const actions = useStoryActions({ nameOf, onUndropped: undropped, setOverlay })
 
   function toggleAuto() {
     const on = !prefs.autoToday
@@ -153,7 +165,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
             </button>
           )}
         </div>
-        {canAdd && <Button onClick={onAddStory}>+ เพิ่มเรื่อง</Button>}
+        {canAdd && <Button onClick={onAddStory ?? (() => setOverlay({ kind: 'add' }))}>+ เพิ่มเรื่อง</Button>}
       </div>
 
       <RecurringFilters
@@ -197,13 +209,30 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
                   canLead={!me.isBackup && isLeadOf(me, s.teamId)}
                   onOpenBacklog={openBacklog}
                   nameOf={nameOf}
-                  onOpenMenu={onOpenMenu}
+                  onOpenMenu={onOpenMenu ?? ((st) => setOverlay({ kind: 'menu', storyId: st.id }))}
+                  droppedMode={showDropped && isEffectivelyDropped(s)}
+                  onUndrop={(st) => void actions.undrop(st)}
+                  onEdit={(st) => setOverlay({ kind: 'edit', storyId: st.id })}
+                  onDelete={(st) => void actions.remove(st)}
+                  onChangeDrop={(st) => setOverlay({ kind: 'change', storyId: st.id })}
                   extra={renderExtra?.(s, rowDay)}
                 />
               ))}
             </section>
           )
         })
+      )}
+      {!me.isBackup && (
+        <StoryOverlays
+          me={me}
+          teams={teams}
+          stories={fetched}
+          overlay={overlay}
+          setOverlay={setOverlay}
+          defaultTeamId={viewTeamId}
+          nameOf={nameOf}
+          onUndropped={undropped}
+        />
       )}
       {backlogStory && !me.isBackup && <BacklogDialog story={backlogStory} nameOf={nameOf} onClose={() => setBacklogStoryId(null)} />}
     </div>

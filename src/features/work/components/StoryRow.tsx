@@ -5,6 +5,7 @@ import { DAY_PILL, DROP_META, STATUS_META } from '@/lib/work/colors'
 import { displayName, isEffectivelyDropped, itemDays, monthDatesLabel } from '@/lib/work/stories'
 import { currentOccurrence, isPaused, nextOccurrence, thaiDateLabel } from '@/lib/work/time'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 import { BacklogChips } from './BacklogChips'
 import { CopyButtons } from './CopyButtons'
 import { LastEpBadge } from './LastEpBadge'
@@ -21,6 +22,13 @@ export interface StoryRowProps {
   canLead: boolean
   onOpenBacklog?: (story: Story) => void
   onOpenMenu?: (story: Story, rowDay: DayName) => void
+  /** Effectively-dropped variant (dropped mode): ↩ เอากลับ / ✎ / ✕ instead of the open buttons, status and ⋯. */
+  droppedMode?: boolean
+  onUndrop?: (story: Story) => void
+  onEdit?: (story: Story) => void
+  onDelete?: (story: Story) => void
+  /** Clicking the drop badge (lead/admin) opens the change-reason picker. */
+  onChangeDrop?: (story: Story) => void
   /** Resolves a person id to a display name (for foreign backlog owners). */
   nameOf?: (personId: string | null) => string
   /** Free slot under the backlog chips. */
@@ -43,7 +51,21 @@ function dayPill(story: Story, rowDay: DayName) {
   )
 }
 
-export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, onOpenMenu, nameOf = () => '', extra }: StoryRowProps) {
+function DropBadge({ story, onClick }: { story: Story; onClick?: () => void }) {
+  if (!story.dropped) return null
+  const effective = isEffectivelyDropped(story)
+  const meta = effective ? DROP_META[story.dropped] : STATUS_META.skipped
+  const text = effective ? DROP_META[story.dropped].label : `⏳ รอดรอป (${DROP_META[story.dropped].label}) · เคลียร์ตอนค้างก่อน`
+  const style = { background: meta.bg, color: meta.fg }
+  if (!onClick) return <span className="rounded px-1.5 py-0.5 text-xs" style={style}>{text}</span>
+  return (
+    <button type="button" className="rounded px-1.5 py-0.5 text-xs" style={style} title="เปลี่ยนเหตุผลดรอป" onClick={onClick}>
+      {text} ▾
+    </button>
+  )
+}
+
+export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, onOpenMenu, droppedMode, onUndrop, onEdit, onDelete, onChangeDrop, nameOf = () => '', extra }: StoryRowProps) {
   const days = itemDays(story)
   const paused = isPaused(story.pauseUntil)
   const readOnly = me.isBackup
@@ -68,16 +90,7 @@ export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, 
               {days.length} วัน/สัปดาห์
             </span>
           )}
-          {story.dropped &&
-            (isEffectivelyDropped(story) ? (
-              <span className="rounded px-1.5 py-0.5 text-xs" style={{ background: DROP_META[story.dropped].bg, color: DROP_META[story.dropped].fg }}>
-                {DROP_META[story.dropped].label}
-              </span>
-            ) : (
-              <span className="rounded px-1.5 py-0.5 text-xs" style={{ background: STATUS_META.skipped.bg, color: STATUS_META.skipped.fg }}>
-                ⏳ รอดรอป ({DROP_META[story.dropped].label}) · เคลียร์ตอนค้างก่อน
-              </span>
-            ))}
+          {story.dropped && <DropBadge story={story} onClick={canLead && onChangeDrop ? () => onChangeDrop(story) : undefined} />}
           {paused && story.pauseUntil && (
             <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground" title={`พักชั่วคราว — กลับมาลง ${thaiDateLabel(story.pauseUntil)}`}>
               ⏸ พัก · กลับ {thaiDateLabel(story.pauseUntil)}
@@ -89,9 +102,21 @@ export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, 
         {extra}
       </div>
       {dayPill(story, rowDay)}
-      <OpenButtons story={story} readOnly={readOnly} onOpenBacklog={onOpenBacklog ? () => onOpenBacklog(story) : undefined} />
-      <StatusControl story={story} rowDay={rowDay} statuses={statuses} readOnly={readOnly} />
-      {canLead && (
+      {droppedMode ? (
+        canLead && (
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => onUndrop?.(story)}>↩ เอากลับ</Button>
+            <button type="button" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label="แก้ไข" title="แก้ไข" onClick={() => onEdit?.(story)}>✎</button>
+            <button type="button" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-destructive hover:bg-muted" aria-label="ลบเรื่อง" title="ลบเรื่อง" onClick={() => onDelete?.(story)}>✕</button>
+          </>
+        )
+      ) : (
+        <>
+          <OpenButtons story={story} readOnly={readOnly} onOpenBacklog={onOpenBacklog ? () => onOpenBacklog(story) : undefined} />
+          <StatusControl story={story} rowDay={rowDay} statuses={statuses} readOnly={readOnly} />
+        </>
+      )}
+      {canLead && !droppedMode && (
         <button
           type="button"
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-muted"

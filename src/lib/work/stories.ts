@@ -236,3 +236,9 @@ export function backlogByOwner(s: Pick<Story, 'personId' | 'backlog'>): OwnerGro
 
 export const hasForeignBacklog = (s: Pick<Story, 'personId' | 'backlog'>): boolean =>
   s.backlog.some((ep) => ep.ownerPersonId && ep.ownerPersonId !== s.personId)
+
+/** Ref §3: split on non-digits, keep 1..31, unique, ascending. */
+export function parseMonthDates(raw: string): number[] {
+  const nums = raw.split(/\D+/).filter(Boolean).map(Number).filter((n) => n >= 1 && n <= 31)
+  return [...new Set(nums)].sort((a, b) => a - b)
+}
