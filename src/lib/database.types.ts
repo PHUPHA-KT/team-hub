@@ -63,6 +63,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"coin_platforms": {
+                  Row: {
+                    "host": string,"key": string,"label": string,"packs": NonNullable<Json>,"per_ep": number,"sort": number,"unit": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "host"?: string,"key": string,"label": string,"packs"?: NonNullable<Json>,"per_ep": number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "host"?: string,"key"?: string,"label"?: string,"packs"?: NonNullable<Json>,"per_ep"?: number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"coin_usage": {
+                  Row: {
+                    "backlog_ep_id": string | null,"by_person": string | null,"coins": number,"created_at": string | null,"created_by": string | null,"date": string,"deleted_at": string | null,"eps": (string)[],"id": string,"legacy_id": string | null,"note": string,"platform": string,"story_id": string | null,"team_id": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "backlog_ep_id"?: string | null,"by_person"?: string | null,"coins": number,"created_at"?: string | null,"created_by"?: string | null,"date"?: string,"deleted_at"?: string | null,"eps"?: (string)[],"id"?: string,"legacy_id"?: string | null,"note"?: string,"platform": string,"story_id"?: string | null,"team_id": string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "backlog_ep_id"?: string | null,"by_person"?: string | null,"coins"?: number,"created_at"?: string | null,"created_by"?: string | null,"date"?: string,"deleted_at"?: string | null,"eps"?: (string)[],"id"?: string,"legacy_id"?: string | null,"note"?: string,"platform"?: string,"story_id"?: string | null,"team_id"?: string,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "coin_usage_backlog_ep_id_fkey"
+      columns: ["backlog_ep_id"]
+isOneToOne: true
+      referencedRelation: "backlog_episodes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "coin_usage_by_person_fkey"
+      columns: ["by_person"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "coin_usage_platform_fkey"
+      columns: ["platform"]
+isOneToOne: false
+      referencedRelation: "coin_platforms"
+      referencedColumns: ["key"]
+    },{
+      foreignKeyName: "coin_usage_story_id_fkey"
+      columns: ["story_id"]
+isOneToOne: false
+      referencedRelation: "stories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "coin_usage_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"day_links": {
                   Row: {
                     "created_at": string | null,"created_by": string | null,"day": string,"id": string,"label": string,"sort": number,"updated_at": string | null,"url": string
@@ -90,6 +148,46 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"expenses": {
+                  Row: {
+                    "amount": number,"coins": number | null,"created_at": string | null,"created_by": string | null,"date": string | null,"deleted_at": string | null,"id": string,"legacy_id": string | null,"note": string,"platform": string,"reimbursed": boolean,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"coins"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"id"?: string,"legacy_id"?: string | null,"note"?: string,"platform": string,"reimbursed"?: boolean,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"coins"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"id"?: string,"legacy_id"?: string | null,"note"?: string,"platform"?: string,"reimbursed"?: boolean,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"income": {
+                  Row: {
+                    "amount": number,"created_at": string | null,"created_by": string | null,"deleted_at": string | null,"id": string,"legacy_id": string | null,"month": string,"story_id": string,"team_id": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string | null,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"legacy_id"?: string | null,"month": string,"story_id": string,"team_id": string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string | null,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"legacy_id"?: string | null,"month"?: string,"story_id"?: string,"team_id"?: string,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "income_story_id_fkey"
+      columns: ["story_id"]
+isOneToOne: false
+      referencedRelation: "stories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "income_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"new_stories": {
                   Row: {
@@ -361,6 +459,9 @@ isOneToOne: true
 "assert_can_work_new":
 { Args: { "p_id": string }; Returns: string
                            },
+"bkk_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "bump_last_ep":
 { Args: { "p_ep": string,"p_story": string }; Returns: undefined
                            },
@@ -390,8 +491,16 @@ isOneToOne: true
 "code_keys":
 { Args: { "p_code": string }; Returns: (string)[]
                            },
+"coin_platform_totals":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "platform": string,"used": number
+            }[]
+                           },
 "finish_backlog":
 { Args: { "p_ep": string }; Returns: undefined
+                           },
+"import_income":
+{ Args: { "p_rows": Json }; Returns: number
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -423,6 +532,9 @@ isOneToOne: true
 "lead_can_edit_person":
 { Args: { "p_person": string }; Returns: boolean
                            },
+"link_host":
+{ Args: { "p_link": string }; Returns: string
+                           },
 "missed_to_backlog":
 { Args: { "p_eps": (string)[],"p_key": string,"p_story": string }; Returns: undefined
                            },
@@ -451,6 +563,12 @@ isOneToOne: true
 "promote_new_story":
 { Args: { "p_id": string,"p_story": Json }; Returns: string
                            },
+"recalc_story_coins":
+{ Args: { "p_apply": boolean,"p_story": string }; Returns: Json
+                           },
+"record_coin_use":
+{ Args: { "p_ep": string,"p_ep_id": string,"p_story": string }; Returns: undefined
+                           },
 "remove_backlog":
 { Args: { "p_ep": string }; Returns: undefined
                            },
@@ -462,6 +580,12 @@ isOneToOne: true
                            },
 "season_check":
 { Args: { "p_story": string }; Returns: undefined
+                           },
+"set_income":
+{ Args: { "p_amount": number,"p_month": string,"p_story": string }; Returns: undefined
+                           },
+"set_income_internal":
+{ Args: { "p_amount": number,"p_month": string,"p_story": string }; Returns: boolean
                            },
 "set_last_ep":
 { Args: { "p_last_ep": string,"p_story": string }; Returns: undefined
@@ -477,6 +601,9 @@ isOneToOne: true
                            },
 "split_rotation":
 { Args: { "p_team": string }; Returns: (string)[]
+                           },
+"story_platform":
+{ Args: { "p_link": string }; Returns: string
                            },
 "team_role":
 { Args: { "p_team": string }; Returns: string
