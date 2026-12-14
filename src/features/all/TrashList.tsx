@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import type { Me } from '@/features/auth/useMe'
 import type { Story } from '@/features/work/types'
 import { restoreStory, useDeletedStories } from '@/features/work/api'
@@ -19,7 +20,7 @@ export function TrashList({ me }: { me: Me }) {
               <span className="w-20 shrink-0 font-mono">{s.code || '—'}</span>
               <span className="flex-1">{displayName(s) || '—'}</span>
               {isLeadOf(me, s.teamId) && (
-                <button type="button" className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" onClick={() => void restoreStory(s.id)}>
+                <button type="button" className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted" onClick={() => void restoreStory(s.id).then((ok) => ok && toast.success('กู้คืนแล้ว'))}>
                   ↩ กู้คืน
                 </button>
               )}

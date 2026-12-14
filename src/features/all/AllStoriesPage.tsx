@@ -24,7 +24,14 @@ export function AllStoriesPage() {
   const { data: stories = [] } = useStories(null)
   const { data: teams = [] } = useTeams()
   const [params] = useSearchParams()
-  const [search, setSearch] = useState(params.get('q') ?? '')
+  const q = params.get('q') ?? ''
+  const [search, setSearch] = useState(q)
+  const [seenQ, setSeenQ] = useState(q)
+  if (q !== seenQ) {
+    // A new global search while already on this page replaces the local search.
+    setSeenQ(q)
+    setSearch(q)
+  }
   const [lcMode, setLcMode] = useState(false)
   const [lcFilter, setLcFilter] = useState<LcFilter>('due')
   const [trash, setTrash] = useState(false)

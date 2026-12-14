@@ -35,6 +35,7 @@ describe('TopBar search', () => {
     const user = setup()
     await user.type(screen.getByLabelText('ค้นหา'), '7-1{Enter}')
     expect(screen.getByTestId('loc').textContent).toBe('/all?q=7-1')
+    expect((screen.getByLabelText('ค้นหา') as HTMLInputElement).value).toBe('')
   })
 
   test('empty Enter does nothing', async () => {

@@ -47,7 +47,9 @@ export function TopBar({ me }: { me: Me }) {
         onKeyDown={(e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           const q = e.currentTarget.value.trim()
-          if (q) navigate(`/all?q=${encodeURIComponent(q)}`)
+          if (!q) return
+          navigate(`/all?q=${encodeURIComponent(q)}`)
+          e.currentTarget.value = ''
         }}
       />
       <div className="ml-auto">

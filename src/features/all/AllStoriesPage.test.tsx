@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import type { Me } from '@/features/auth/useMe'
 import type { Story } from '@/features/work/types'
 import { UndoProvider } from '@/features/work/undo'
@@ -92,6 +92,28 @@ describe('table', () => {
     expect(codes()).toEqual(['7-1'])
     expect(screen.getByText(/1 \/ 2 เรื่อง/)).toBeTruthy()
   })
+})
+
+function Jump({ to }: { to: string }) {
+  const nav = useNavigate()
+  return <button type="button" onClick={() => nav(to)}>jump</button>
+}
+
+test('a new q while mounted updates the search', async () => {
+  state.stories = [{ ...base, id: 'a', code: '7-1', name: 'ก' }, { ...base, id: 'b', code: '8-1', name: 'ข' }]
+  meState.data = lead
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/all?q=7-1']}>
+      <UndoProvider><ConfirmProvider><PromptProvider>
+        <Jump to="/all?q=8-1" />
+        <AllStoriesPage />
+      </PromptProvider></ConfirmProvider></UndoProvider>
+    </MemoryRouter>,
+  )
+  expect(codes()).toEqual(['7-1'])
+  await user.click(screen.getByRole('button', { name: 'jump' }))
+  expect(codes()).toEqual(['8-1'])
 })
 
 describe('inline names', () => {
@@ -219,6 +241,7 @@ describe('trash', () => {
     expect(screen.getByText('ถูกลบ')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '↩ กู้คืน' }))
     expect(restoreStory).toHaveBeenCalledWith('x')
+    expect(toastSuccess).toHaveBeenCalledWith('กู้คืนแล้ว')
   })
 
   test('member has no trash toggle', () => {
