@@ -37,8 +37,8 @@ select throws_ok($$insert into public.stories (team_id, name, days)
 select throws_ok($$insert into public.stories (team_id, name, orig_name)
   values ('c0000000-0000-0000-0000-000000000001', '  ', '')$$,
   '23514', null, 'blank name and orig_name rejected');
-select throws_ok($$insert into public.stories (team_id, name, month_dates)
-  values ('c0000000-0000-0000-0000-000000000001', 'x', '{32}')$$,
+select throws_ok($$insert into public.stories (team_id, name, days, month_dates)
+  values ('c0000000-0000-0000-0000-000000000001', 'x', '{ตามวันที่}', '{32}')$$,
   '23514', null, 'month_dates out of range rejected');
 select throws_ok($$insert into public.stories (team_id, name, coins_per_ep)
   values ('c0000000-0000-0000-0000-000000000001', 'x', 0)$$,
