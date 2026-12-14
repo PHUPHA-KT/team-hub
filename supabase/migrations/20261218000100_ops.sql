@@ -51,6 +51,34 @@ begin
 end;
 $$;
 
+-- ── profiles guard: an account can never be both admin and backup ──────────
+-- Same body as the guard in 20261214000200_rls.sql plus the first check (it also holds for
+-- updates that run without a JWT).
+create or replace function public.guard_profiles() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.is_admin and new.is_backup then
+    raise exception 'บัญชีแอดมินเป็น backup ไม่ได้' using errcode = 'P0001';
+  end if;
+  if auth.uid() is null then
+    return new;
+  end if;
+  if not public.is_admin()
+     and (new.is_admin is distinct from old.is_admin or new.is_backup is distinct from old.is_backup) then
+    raise exception 'แก้ได้เฉพาะแอดมิน' using errcode = 'P0001';
+  end if;
+  if old.is_admin and not new.is_admin then
+    perform pg_advisory_xact_lock(hashtext('public.profiles.is_admin'));
+    if not exists (
+      select 1 from public.profiles p where p.is_admin and p.user_id <> old.user_id
+    ) then
+      raise exception 'ต้องมีแอดมินอย่างน้อย 1 คน' using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
 -- ── FK actions (so a purge never trips a foreign key) ───────────────────────
 alter table public.coin_usage drop constraint coin_usage_story_id_fkey;
 alter table public.coin_usage add constraint coin_usage_story_id_fkey

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -88,6 +88,14 @@ select throws_ok($$select public.admin_set_backup('a0000000-0000-0000-0000-00000
 select act_as('lead1@test.local');
 select throws_ok($$select public.admin_set_backup('a0000000-0000-0000-0000-000000000003', false)$$,
   'P0001', 'เฉพาะแอดมิน', 'lead cannot set backup');
+
+-- ── admin and backup are mutually exclusive ─────────────────────────────────
+select act_none();
+select throws_ok($$update public.profiles set is_backup = true where user_id = 'a0000000-0000-0000-0000-000000000001'$$,
+  'P0001', 'บัญชีแอดมินเป็น backup ไม่ได้', 'direct update cannot make an admin a backup');
+select throws_ok($$update public.profiles set is_admin = true where user_id = 'a0000000-0000-0000-0000-000000000005'$$,
+  'P0001', 'บัญชีแอดมินเป็น backup ไม่ได้', 'direct update cannot make a backup an admin');
+select act_as('lead1@test.local');
 
 -- ── purge_trash ─────────────────────────────────────────────────────────────
 select throws_ok($$select public.purge_trash()$$, '42501', null, 'authenticated cannot run purge_trash');

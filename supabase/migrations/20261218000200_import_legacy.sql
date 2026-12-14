@@ -168,9 +168,9 @@ begin
 
   -- 2. wipe work data (children first; FK actions handle the rest)
   delete from public.story_status where true;
-  delete from public.backlog_episodes where true;
   delete from public.coin_usage where true;
   delete from public.income where true;
+  delete from public.backlog_episodes where true;
   delete from public.new_story_ticks where true;
   delete from public.new_stories where true;
   delete from public.schedule_entries where true;
@@ -181,6 +181,12 @@ begin
   delete from public.expenses where true;
 
   -- 3. teams (by legacy_id), people (by legacy_name), memberships
+  -- adopt a live admin-made team with the same name (no legacy_id yet), like people below
+  update public.teams tm set legacy_id = t."legacyId"
+  from jsonb_to_recordset(coalesce(p -> 'teams', '[]')) as t("legacyId" text, "name" text)
+  where tm.legacy_id is null and tm.deleted_at is null and tm.name = btrim(t."name")
+    and not exists (select 1 from public.teams o where o.legacy_id = t."legacyId");
+
   insert into public.teams (name, sort, legacy_id)
   select btrim(t."name"), coalesce(t.sort, 0), t."legacyId"
   from jsonb_to_recordset(coalesce(p -> 'teams', '[]')) as t("legacyId" text, "name" text, sort int)
@@ -202,6 +208,9 @@ begin
     select pe.id into v_id from public.people pe where pe.legacy_name = v_name
       order by (pe.deleted_at is null) desc, pe.created_at limit 1;
     if found then
+      if exists (select 1 from public.people o where o.name = v_name and o.deleted_at is null and o.id <> v_id) then
+        raise exception 'ชื่อคน % ซ้ำกับคนที่มีอยู่ แก้ชื่อในหลังบ้านก่อน', v_name using errcode = 'P0001';
+      end if;
       update public.people set name = v_name, deleted_at = null where id = v_id;
     else
       -- adopt an admin-made person with the same live name, else create one

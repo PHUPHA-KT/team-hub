@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -170,6 +170,35 @@ select act_as('admin@test.local');
 select throws_ok($$select public.import_legacy(public.tp_bad())$$, '23505', 'รหัสนี้มีอยู่แล้ว', 'code key claimed by another chain fails');
 select act_none();
 select is((select count(*)::int from public.stories where legacy_id like 'r\_%'), 3, 'nothing changed after the failed call');
+
+-- ── wipe order: no set-null updates on children (no extra audit rows) ──────
+select act_none();
+create temp table t_audit as select coalesce(max(id), 0) as m from public.audit_log;
+grant select on t_audit to authenticated;
+select act_as('admin@test.local');
+select lives_ok($$select public.import_legacy(public.tp())$$, 're-import before the audit check');
+select act_none();
+select is((select count(*)::int from public.audit_log
+           where id > (select m from t_audit) and action = 'update'
+             and table_name in ('coin_usage', 'income', 'backlog_episodes')), 0,
+  'wipe leaves no update audit rows on children');
+
+-- ── a live team with the same name and no legacy id is adopted ──────────────
+insert into public.teams (id, name, sort) values ('c0000000-0000-0000-0000-0000000000aa', 'ทีมเดิมแอดมิน', 5);
+select act_as('admin@test.local');
+select lives_ok($$select public.import_legacy('{"version":1,"teams":[{"legacyId":"adopt1","name":"ทีมเดิมแอดมิน","sort":0,"members":[],"splitRotate":[],"splitLast":null,"splitNext":0}]}'::jsonb)$$,
+  'import with an admin-made team of the same name');
+select act_none();
+select is((select count(*)::int from public.teams where name = 'ทีมเดิมแอดมิน' and deleted_at is null
+           and id = 'c0000000-0000-0000-0000-0000000000aa' and legacy_id = 'adopt1'), 1, 'team adopted (same id, legacy id set)');
+
+-- ── a soft-deleted legacy person colliding with a live one -> clear error ───
+insert into public.people (name, legacy_name, deleted_at) values ('คนเก่าซ้ำ', 'คนเก่าซ้ำ', now());
+insert into public.people (name) values ('คนเก่าซ้ำ');
+select act_as('admin@test.local');
+select throws_ok($$select public.import_legacy('{"version":1,"people":[{"name":"คนเก่าซ้ำ"}]}'::jsonb)$$,
+  'P0001', 'ชื่อคน คนเก่าซ้ำ ซ้ำกับคนที่มีอยู่ แก้ชื่อในหลังบ้านก่อน', 'deleted legacy person vs live person');
+select act_none();
 
 -- ── final run is one-way ────────────────────────────────────────────────────
 select act_as('admin@test.local');
