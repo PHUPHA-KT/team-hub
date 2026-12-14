@@ -7,3 +7,4 @@ supabase/.temp/
 !.env.production
 tools/migrate/.data/
 tools/backup/backup.env
+tools/backup/backup.log

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
-import { runCli, type CliIo } from './cli'
+import { dbClientConfig, runCli, type CliIo } from './cli'
 
 const SAMPLE = JSON.stringify({
   keys: {
@@ -113,10 +113,12 @@ describe('accounts', () => {
   function dbSetup(answers: string[], env: Record<string, string | undefined> = { OLD_DB_URL: 'postgres://old.test/x', NEW_DB_URL: 'postgres://new.test/y' }) {
     const t = setup(answers)
     const calls: Call[] = []
+    const opened: { db: string; readOnly: boolean }[] = []
     t.io.processEnv = env
     t.io.env = { ...t.io.env, OLD_DB_URL: 'from-file-old', NEW_DB_URL: 'from-file-new' }
-    t.io.connectDb = (url) => {
+    t.io.connectDb = (url, opts) => {
       const db = url.includes('old') ? 'old' : 'new'
+      opened.push({ db, readOnly: opts.readOnly })
       return Promise.resolve({
         query: (sql: string) => {
           calls.push({ db, sql })
@@ -126,7 +128,7 @@ describe('accounts', () => {
         },
       })
     }
-    return { ...t, calls }
+    return { ...t, calls, opened }
   }
   const wrote = (calls: Call[]) => calls.some((c) => c.db === 'new' && /^\s*insert/i.test(c.sql))
 
@@ -154,10 +156,34 @@ describe('accounts', () => {
     const t = dbSetup([])
     await runCli(['accounts'], t.io)
     expect(t.out.join('\n')).not.toContain('postgres://')
+    expect(t.prompts).toEqual([])
+  })
+  it('asks for unset URLs with a hidden prompt and never prints them', async () => {
+    const t = dbSetup(['postgres://old.test/secret', 'postgres://new.test/secret'], {})
+    expect(await runCli(['accounts'], t.io)).toBe(0)
+    expect(t.prompts.map((p) => [p.q.split(' ')[0], p.hidden])).toEqual([['OLD_DB_URL', true], ['NEW_DB_URL', true]])
+    expect(t.opened).toHaveLength(2)
+    expect(t.out.join('\n')).not.toMatch(/postgres:|secret/)
+  })
+  it('opens the old DB read-only and the new one writable', async () => {
+    const t = dbSetup([])
+    await runCli(['accounts'], t.io)
+    expect(t.opened).toEqual([{ db: 'old', readOnly: true }, { db: 'new', readOnly: false }])
   })
   it('a failing DB -> exit 1', async () => {
     const t = dbSetup(['yes'])
     t.io.connectDb = () => Promise.reject(new Error('เชื่อมต่อไม่ได้'))
     expect(await runCli(['accounts'], t.io)).toBe(1)
+  })
+})
+
+describe('dbClientConfig', () => {
+  it('sets ssl on both clients and read-only only on the old one', () => {
+    const o = dbClientConfig('postgres://old.test/x', { readOnly: true })
+    const n = dbClientConfig('postgres://new.test/y', { readOnly: false })
+    expect(o.ssl).toEqual({ rejectUnauthorized: false })
+    expect(n.ssl).toEqual({ rejectUnauthorized: false })
+    expect(o).toMatchObject({ options: '-c default_transaction_read_only=on' })
+    expect(n).not.toHaveProperty('options')
   })
 })

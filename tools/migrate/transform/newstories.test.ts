@@ -75,3 +75,25 @@ describe('buildSchedule', () => {
   })
 })
 
+
+describe('new story days and dates', () => {
+  it('drops unknown days and falls back to ไม่ระบุวัน', () => {
+    const { newStories } = run(src({ new_stories: [card({ days: ['วันพิเศษ'] })] }))
+    expect(newStories[0]!.days).toEqual(['ไม่ระบุวัน'])
+  })
+  it('a mixed exclusive day keeps one day and warns', () => {
+    const { newStories, report } = run(src({ new_stories: [card({ days: ['ตามวันที่', 'จันทร์'], monthDates: [3, 40] })] }))
+    expect(newStories[0]!.days).toHaveLength(1)
+    expect(newStories[0]!.monthDates).toEqual([3])
+    expect(report.warnings.some((w) => w.includes('ปนวันพิเศษ'))).toBe(true)
+  })
+  it('invalid createdAt / schedule dates become null with a warning', () => {
+    const { newStories, schedule, report } = run(src({
+      new_stories: [card({ createdAt: 'x' })],
+      schedule_entries: [{ id: 's1', title: '18-9', date: '2026-99-01', firstDate: '2027-01-05' }],
+    }))
+    expect(newStories[0]!.createdAt).toBeNull()
+    expect(schedule[0]).toMatchObject({ openDate: null, firstDate: '2027-01-05' })
+    expect(report.warnings.filter((w) => w.startsWith('วันที่ไม่ถูกต้อง'))).toHaveLength(2)
+  })
+})

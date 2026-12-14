@@ -1,11 +1,9 @@
 import type { ImportPayload, ImportReport, LegacySource } from '../types'
-import { isObj, list, nm, noteUnmatched } from './core'
+import { isObj, isTs, list, monthDays, nm, noteUnmatched, storyDays, tsOrNull, ymdOrNull } from './core'
 
 type Obj = Record<string, unknown>
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-const YMD = /^\d{4}-\d{2}-\d{2}$/
 const SCHEDULE_STATUS = new Set(['planned', 'preparing', 'firstout', 'opened'])
 
 export function buildSchedule(src: LegacySource, people: Set<string>, report: ImportReport): ImportPayload['schedule'] {
@@ -22,8 +20,8 @@ export function buildSchedule(src: LegacySource, people: Set<string>, report: Im
     out.push({
       legacyId: id,
       code: str(e.title),
-      openDate: typeof e.date === 'string' && YMD.test(e.date) ? e.date : null,
-      firstDate: typeof e.firstDate === 'string' && YMD.test(e.firstDate) ? e.firstDate : null,
+      openDate: ymdOrNull(e.date, report, `date ของตาราง ${id}`),
+      firstDate: ymdOrNull(e.firstDate, report, `firstDate ของตาราง ${id}`),
       person: person && people.has(person) ? person : null,
       status: typeof e.status === 'string' && SCHEDULE_STATUS.has(e.status) ? e.status : 'planned',
       link: str(e.link),
@@ -32,7 +30,6 @@ export function buildSchedule(src: LegacySource, people: Set<string>, report: Im
       chainId: '',
     })
   }
-  report.counts.schedule_entries = out.length
   return out
 }
 
@@ -72,7 +69,7 @@ export function buildNewStories(
       else noteUnmatched(report, 'split.by', by)
     }
     const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0)
-    return { from: int(raw.from), to: int(raw.to), order, at: strOrNull(raw.at), by: byOk }
+    return { from: int(raw.from), to: int(raw.to), order, at: tsOrNull(raw.at, report, 'split.at ของการ์ดใหม่'), by: byOk }
   }
 
   const newStories: ImportPayload['newStories'] = []
@@ -96,10 +93,10 @@ export function buildNewStories(
     const at = isObj(c.contribAt) ? c.contribAt : {}
     const hat = h && isObj(h.contribAt) ? h.contribAt : {}
     const pick = (obj: Obj, name: string): string | null => {
-      for (const [k, v] of Object.entries(obj)) if (nm(k) === name && typeof v === 'string' && v !== '') return v
+      for (const [k, v] of Object.entries(obj)) if (nm(k) === name && isTs(v)) return v
       return null
     }
-    return (name: string) => pick(at, name) ?? pick(hat, name) ?? strOrNull(h?.doneAt) ?? fallback
+    return (name: string) => pick(at, name) ?? pick(hat, name) ?? tsOrNull(h?.doneAt, report, `doneAt ของการ์ดใหม่ ${String(h?.id ?? '')}`) ?? fallback
   }
 
   for (const c of list(a, 'new_stories')) {
@@ -115,12 +112,12 @@ export function buildNewStories(
     }
     seen.add(id)
     const h = history.get(id)
-    const createdAt = strOrNull(c.createdAt) ?? strOrNull(h?.createdAt)
+    const createdAt = tsOrNull(c.createdAt, report, `createdAt ของการ์ดใหม่ ${id}`) ?? tsOrNull(h?.createdAt, report, `createdAt (history) ของการ์ดใหม่ ${id}`)
     const timeOf = tickTimes(c, h, createdAt ?? nowIso)
     const ticked = isObj(c.contrib) ? Object.entries(c.contrib).filter(([, v]) => v === true).map(([k]) => k) : []
     const before = ticks.length
     addTicks(id, ticked, timeOf)
-    let doneAt = strOrNull(h?.doneAt)
+    let doneAt = tsOrNull(h?.doneAt, report, `doneAt ของการ์ดใหม่ ${id}`)
     if (!doneAt) {
       // every current member ticked -> latest tick time
       const mine = ticks.slice(before)
@@ -130,6 +127,7 @@ export function buildNewStories(
       }
     }
     const promotedById = typeof c.promotedId === 'string' && storyIds.has(c.promotedId) ? c.promotedId : null
+    const days = storyDays(c, id, report)
     const code = str(c.code)
     const promotedCode = str(h?.promotedCode)
     newStories.push({
@@ -138,8 +136,8 @@ export function buildNewStories(
       code,
       link: str(c.link),
       gdrive: str(c.gdrive),
-      days: strs(c.days),
-      monthDates: Array.isArray(c.monthDates) ? c.monthDates.filter((n): n is number => Number.isInteger(n)) : [],
+      days,
+      monthDates: monthDays(c.monthDates),
       createdAt,
       split: buildSplit(c.split),
       promotedStoryLegacyId: promotedById ?? (promotedCode ? (storyByCode.get(promotedCode) ?? null) : null),
@@ -160,7 +158,7 @@ export function buildNewStories(
       continue
     }
     seen.add(id)
-    const createdAt = strOrNull(h.createdAt)
+    const createdAt = tsOrNull(h.createdAt, report, `createdAt (history) ของการ์ดใหม่ ${id}`)
     const timeOf = tickTimes({}, h, createdAt ?? nowIso)
     const before = ticks.length
     addTicks(id, isObj(h.contribAt) ? Object.keys(h.contribAt) : [], timeOf)
@@ -177,12 +175,10 @@ export function buildNewStories(
       split: buildSplit(h.split),
       promotedStoryLegacyId: storyByCode.get(promotedCode) ?? null,
       fromScheduleLegacyId: null,
-      doneAt: strOrNull(h.doneAt) ?? latest ?? createdAt ?? nowIso,
+      doneAt: tsOrNull(h.doneAt, report, `doneAt (history) ของการ์ดใหม่ ${id}`) ?? latest ?? createdAt ?? nowIso,
       chainId: '',
     })
   }
 
-  report.counts.new_stories = newStories.length
-  report.counts.new_story_ticks = ticks.length
   return { newStories, ticks }
 }

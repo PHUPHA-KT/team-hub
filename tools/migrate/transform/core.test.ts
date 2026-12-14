@@ -114,9 +114,35 @@ describe('buildStories', () => {
     expect(report.skipped).toEqual([{ kind: 'story', legacyId: 'r_ex1', reason: 'ไม่มีทีม 2' }])
   })
 
-  it('counts rows', () => {
-    const { report } = run(src([story({ status: 'done', pendingEpisodes: [1] })]))
-    expect(report.counts).toMatchObject({ stories: 1, story_status: 1, backlog: 1 })
+})
+
+describe('buildStories hardening', () => {
+  it('skips an empty or duplicate id and keeps the first', () => {
+    const { stories, report } = run(src([story({ id: '' }), story({ name: 'แรก' }), story({ name: 'ซ้ำ', code: '18-102' })]))
+    expect(stories.map((s) => s.name)).toEqual(['แรก'])
+    expect(report.skipped).toEqual([
+      { kind: 'story', legacyId: '', reason: 'ไม่มี id' },
+      { kind: 'story', legacyId: 'r_ex1', reason: 'id ซ้ำ' },
+    ])
+  })
+  it('nulls invalid dates with a warning and keeps month dates 1-31', () => {
+    const { stories, report } = run(src([
+      story({
+        day: 'ตามวันที่',
+        monthDates: [0, 5, 31, 32, 2.5],
+        monthDatesSince: '2026-13-45',
+        pauseUntil: 'พรุ่งนี้',
+        seasonCheckedAt: 'x',
+        lcCheck: { at: '2026-02-30T00:00:00Z', by: 'คนเอ' },
+      }),
+    ]))
+    expect(stories[0]).toMatchObject({ monthDates: [5, 31], monthDatesSince: null, pauseUntil: null, seasonCheckedAt: null, lcCheckedAt: null })
+    expect(report.warnings.filter((w) => w.startsWith('วันที่ไม่ถูกต้อง'))).toHaveLength(4)
+  })
+  it('keeps valid dates', () => {
+    const { stories, report } = run(src([story({ pauseUntil: '2026-12-31', seasonCheckedAt: '2026-12-01T00:00:00Z' })]))
+    expect(stories[0]).toMatchObject({ pauseUntil: '2026-12-31', seasonCheckedAt: '2026-12-01T00:00:00Z' })
+    expect(report.warnings).toEqual([])
   })
 })
 

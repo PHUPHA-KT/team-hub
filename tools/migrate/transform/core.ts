@@ -16,9 +16,38 @@ export const list = (appdata: Obj, key: string): Obj[] => {
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 const keysOf = (v: unknown): string[] => (isObj(v) ? Object.keys(v) : [])
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+const YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const TS_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/
+
+function realDate(y: string, m: string, d: string): boolean {
+  const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)))
+  return dt.getUTCFullYear() === Number(y) && dt.getUTCMonth() === Number(m) - 1 && dt.getUTCDate() === Number(d)
+}
+/** A real calendar date written YYYY-MM-DD. */
+export const isYmd = (v: unknown): v is string => {
+  const m = typeof v === 'string' ? YMD_RE.exec(v) : null
+  return !!m && realDate(m[1]!, m[2]!, m[3]!)
+}
+/** A date or ISO-style timestamp that Postgres will accept as timestamptz. */
+export const isTs = (v: unknown): v is string => {
+  const m = typeof v === 'string' ? TS_RE.exec(v) : null
+  return !!m && realDate(m[1]!, m[2]!, m[3]!) && !Number.isNaN(Date.parse(v as string))
+}
+
+/** Empty/absent -> null silently; present but invalid -> null + warning naming the field. */
+function checked(ok: (v: unknown) => v is string, v: unknown, report: ImportReport, where: string): string | null {
+  if (v === undefined || v === null || v === '') return null
+  if (ok(v)) return v
+  report.warnings.push(`วันที่ไม่ถูกต้อง ${where}: ${JSON.stringify(v)} ใช้ค่าว่างแทน`)
+  return null
+}
+export const ymdOrNull = (v: unknown, report: ImportReport, where: string): string | null => checked(isYmd, v, report, where)
+export const tsOrNull = (v: unknown, report: ImportReport, where: string): string | null => checked(isTs, v, report, where)
+/** Month-day numbers: integers 1-31 only. */
+export const monthDays = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 31) : [])
 
 export function noteUnmatched(report: ImportReport, field: string, name: string): void {
   const hit = report.unmatchedNames.find((u) => u.field === field && u.name === name)
@@ -74,18 +103,15 @@ export function buildTeamsAndPeople(src: LegacySource, report: ImportReport): Pi
       splitNext: ((raw % len) + len) % len,
     })
   }
-  report.counts.teams = teams.length
   const people = collectPeople(src).map((name) => ({ name }))
-  report.counts.people = people.length
   return { teams, people }
 }
 
 const STATUS = new Set(['done', 'skipped', 'delayed'])
 const DAYS = new Set<string>(DAY_ORDER)
-const YMD = /^\d{4}-\d{2}-\d{2}$/
 const DROPPED = new Set(['ended', 'lc', 'hiatus', 'finished'])
 
-function storyDays(s: Obj, id: string, report: ImportReport): string[] {
+export function storyDays(s: Obj, id: string, report: ImportReport): string[] {
   const raw = Array.isArray(s.days) && s.days.length > 0 ? strs(s.days) : [str(s.day)]
   let days = [...new Set(raw.filter((d) => DAYS.has(d)))]
   if (days.length === 0) days = ['ไม่ระบุวัน']
@@ -117,6 +143,7 @@ export function buildStories(
   const status = new Map<string, ImportPayload['storyStatus'][number]>() // keep the last per key
   const backlog: ImportPayload['backlog'] = []
   const seenEp = new Set<string>()
+  const seenStory = new Set<string>()
 
   const addStatus = (storyLegacyId: string, weekStartYmd: string, day: string, st: unknown) => {
     if (st === 'pending' || st === undefined || st === null || st === '') return
@@ -130,6 +157,11 @@ export function buildStories(
   const kept: { out: ImportPayload['stories'][number]; src: Obj }[] = []
   for (const s of list(a, 'recurring_stories')) {
     const id = str(s.id)
+    if (id === '' || seenStory.has(id)) {
+      report.skipped.push({ kind: 'story', legacyId: id, reason: id === '' ? 'ไม่มี id' : 'id ซ้ำ' })
+      continue
+    }
+    seenStory.add(id)
     const teamId = s.team === undefined || s.team === null ? '1' : String(s.team)
     if (!teamIds.has(teamId)) {
       report.skipped.push({ kind: 'story', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
@@ -164,16 +196,16 @@ export function buildStories(
       link: str(s.link),
       gdrive: str(s.gdrive),
       days,
-      monthDates: days.includes('ตามวันที่') && Array.isArray(s.monthDates) ? s.monthDates.filter((n): n is number => Number.isInteger(n)) : [],
-      monthDatesSince: days.includes('ตามวันที่') ? strOrNull(s.monthDatesSince) : null,
+      monthDates: days.includes('ตามวันที่') ? monthDays(s.monthDates) : [],
+      monthDatesSince: days.includes('ตามวันที่') ? ymdOrNull(s.monthDatesSince, report, `monthDatesSince ของเรื่อง ${id}`) : null,
       lastEp: lastEpText(s.lastEp),
       coinsPerEp: coins,
       dropped: typeof s.dropped === 'string' && DROPPED.has(s.dropped) ? s.dropped : null,
-      pauseUntil: strOrNull(s.pauseUntil),
-      lcCheckedAt: lc ? strOrNull(lc.at) : null,
+      pauseUntil: ymdOrNull(s.pauseUntil, report, `pauseUntil ของเรื่อง ${id}`),
+      lcCheckedAt: lc ? tsOrNull(lc.at, report, `lcCheck.at ของเรื่อง ${id}`) : null,
       lcCheckedBy: lcBy,
       lcFound: !!lc?.found,
-      seasonCheckedAt: strOrNull(s.seasonCheckedAt),
+      seasonCheckedAt: tsOrNull(s.seasonCheckedAt, report, `seasonCheckedAt ของเรื่อง ${id}`),
       seasonCheckedBy: seasonBy,
       chainId: '',
     }
@@ -184,7 +216,7 @@ export function buildStories(
     if (days.includes('ตามวันที่')) {
       if (isObj(s.dateStatus)) {
         for (const [ymd, st] of Object.entries(s.dateStatus)) {
-          if (YMD.test(ymd)) addStatus(id, weekStartOf(ymd), ymd, st)
+          if (isYmd(ymd)) addStatus(id, weekStartOf(ymd), ymd, st)
         }
       }
     } else if (Array.isArray(s.days) && s.days.length > 1) {
@@ -237,8 +269,5 @@ export function buildStories(
   }
 
   const storyStatus = [...status.values()]
-  report.counts.stories = stories.length
-  report.counts.story_status = storyStatus.length
-  report.counts.backlog = backlog.length
   return { stories, storyStatus, backlog }
 }

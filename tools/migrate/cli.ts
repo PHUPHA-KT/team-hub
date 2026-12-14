@@ -18,7 +18,8 @@ export type CliIo = {
   env?: Record<string, string | undefined>
   /** The real process environment (never merged with tools/migrate/.env); DB URLs are read from here only. */
   processEnv?: Record<string, string | undefined>
-  connectDb?(url: string): Promise<Queryable & { end?(): Promise<void> }>
+  /** `readOnly` forces the session read-only (the old database is never written). */
+  connectDb?(url: string, opts: { readOnly: boolean }): Promise<Queryable & { end?(): Promise<void> }>
 }
 
 const DATA_DIR = 'tools/migrate/.data'
@@ -54,16 +55,34 @@ async function plan(io: CliIo, file: string): Promise<{ payload: ReturnType<type
   return { payload, text }
 }
 
+/** Connection settings for `pg.Client`: TLS always on (password hashes travel over this link); the old DB is read-only. */
+export function dbClientConfig(url: string, opts: { readOnly: boolean }) {
+  return {
+    connectionString: url,
+    ssl: { rejectUnauthorized: false },
+    ...(opts.readOnly ? { options: '-c default_transaction_read_only=on' } : {}),
+  }
+}
+
+/** DB URLs come from the real process env, else a hidden prompt. Never printed, never read from files. */
+async function dbUrl(io: CliIo, name: 'OLD_DB_URL' | 'NEW_DB_URL'): Promise<string> {
+  return io.processEnv?.[name] || (await io.prompt(`${name} (พิมพ์แล้วจะไม่แสดง): `, true)).trim()
+}
+
 async function accounts(io: CliIo, write: boolean): Promise<number> {
-  const oldUrl = io.processEnv?.OLD_DB_URL
-  const newUrl = io.processEnv?.NEW_DB_URL
-  if (!oldUrl || !newUrl || !io.connectDb) {
-    io.print('ไม่พบ OLD_DB_URL / NEW_DB_URL (ตั้งในเทอร์มินัลของคุณเอง ไม่อ่านจากไฟล์)')
+  if (!io.connectDb) {
+    io.print('เชื่อมต่อฐานข้อมูลไม่ได้')
     return 1
   }
-  const oldDb = await io.connectDb(oldUrl)
+  const oldUrl = await dbUrl(io, 'OLD_DB_URL')
+  const newUrl = await dbUrl(io, 'NEW_DB_URL')
+  if (!oldUrl || !newUrl) {
+    io.print('ต้องมี OLD_DB_URL และ NEW_DB_URL (ตั้งในเทอร์มินัลของคุณเอง หรือพิมพ์ตอนถาม)')
+    return 1
+  }
+  const oldDb = await io.connectDb(oldUrl, { readOnly: true })
   try {
-    const newDb = await io.connectDb(newUrl)
+    const newDb = await io.connectDb(newUrl, { readOnly: false })
     try {
       const plan = await copyAccounts(oldDb, newDb, { write: false })
       io.print(
@@ -168,9 +187,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     now: () => new Date(),
     env: await loadEnv(),
     processEnv: process.env,
-    connectDb: async (url) => {
+    connectDb: async (url, opts) => {
       const { default: pg } = await import('pg')
-      const c = new pg.Client({ connectionString: url })
+      const c = new pg.Client(dbClientConfig(url, opts))
       await c.connect()
       return c
     },

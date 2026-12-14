@@ -4,7 +4,9 @@ import { buildStories, buildTeamsAndPeople, list, newReport } from './core'
 import { buildCoinUsage, buildDayLinks, buildExpenses, buildIncome, buildTeamNotes } from './misc'
 import { buildNewStories, buildSchedule } from './newstories'
 
+/** The single place that names the report count keys (they match the import_legacy RPC and the DataPage rows). */
 const COUNT_KEYS: Record<string, string> = {
+  backlog: 'backlog_episodes',
   storyStatus: 'story_status',
   newStories: 'new_stories',
   ticks: 'new_story_ticks',
@@ -38,7 +40,7 @@ export function buildPayload(src: LegacySource, now: Date): { payload: ImportPay
     schedule,
     newStories,
     ticks,
-    teamNotes: buildTeamNotes(src, teams, report),
+    teamNotes: buildTeamNotes(src, teams),
     dayLinks,
     dayLinksArchive,
     expenses: buildExpenses(src, report),

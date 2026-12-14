@@ -28,6 +28,18 @@ describe('buildPayload', () => {
   })
 })
 
+describe('report counts', () => {
+  it('uses the RPC / DataPage key names and one entry per key', () => {
+    const { report } = buildPayload(src({ format: 'raw', appdata: {
+      teams: [{ id: 1, name: 'ทีมหนึ่ง', members: ['คนเอ'] }],
+      recurring_stories: [{ id: 'r1', code: '18-101', day: 'จันทร์', person: 'คนเอ', status: 'done', pendingEpisodes: [1, 2] }],
+    } }), NOW)
+    expect(report.counts).toMatchObject({ teams: 1, people: 1, stories: 1, story_status: 1, backlog_episodes: 2 })
+    expect(report.counts).not.toHaveProperty('backlog')
+    expect(report.counts).not.toHaveProperty('storyStatus')
+  })
+})
+
 describe('formatReport', () => {
   it('prints only non-empty sections', () => {
     const r: ImportReport = { counts: {}, warnings: ['w1'], renamedCodes: [], skipped: [{ kind: 'income', legacyId: 'i3', reason: 'x' }], unmatchedNames: [] }
