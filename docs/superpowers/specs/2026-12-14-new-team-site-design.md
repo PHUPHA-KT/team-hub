@@ -34,7 +34,7 @@
 
 ## 3. ข้อจำกัด
 
-- Supabase project เดิม (ต้องใช้บัญชี login เดิม — ทุกคนมีบัญชีแยกแล้ว) ตารางใหม่อยู่ schema `public` ชื่อไม่ชนกับ `app_kv`/`app_kv_history`
+- Supabase project **แยกใหม่** `ksidfxawxogrrjlcdgcs` (เปลี่ยน 2026-12-14 ตามที่ผู้ใช้เลือก แทนการใช้ project เดิม) — เว็บเก่าและ project เดิม `xlmjtnfoacqhypieeitc` ไม่ถูกแตะ; บัญชี login ทุกคน (พร้อมรหัสผ่านที่ hash แล้ว) ย้ายจาก project เดิมตอนสลับเว็บ (ช่วงที่ 5); ก่อนหน้านั้นมีแค่บัญชีแอดมินไว้ทดสอบ
 - Host: GitHub Pages (static) repo ใหม่ public (Pages ฟรีต้อง public) ห้ามมีความลับใน repo anon key เปิดเผยได้
 - ใช้ฟรี tier Supabase
 - ผู้ใช้หลักใช้ desktop ภาษา UI ไทย
@@ -86,7 +86,7 @@
 - Realtime: `postgres_changes` ต่อตาราง → invalidate query (RLS บังคับกับ realtime ด้วย)
 - Test: Vitest (logic: วัน/สัปดาห์ 20:00, split rotation, xlsx), pgTAP หรือสคริปต์ SQL ทดสอบ RLS ต่อ role
 - Deploy: GitHub Actions build → Pages repo ใหม่ `team-hub`
-- Staging (call): ก่อนสลับเว็บ ข้อมูลตารางใหม่ทิ้งได้ ใช้ environment เดียว หลังสลับ สร้าง Supabase project ฟรีอีกตัวเป็น staging (schema เดียวกันจาก migrations) + deploy path `/staging/`
+- Staging (call): ก่อนสลับเว็บ ข้อมูลตารางใหม่ทิ้งได้ ใช้ environment เดียว หลังสลับ ปิด project เดิมแล้วใช้ช่องฟรีที่ว่างสร้าง Supabase project staging (schema เดียวกันจาก migrations) + deploy path `/staging/`
 - โครง: `src/features/<feature>/` (api.ts, hooks, components, page) + `src/lib/` (supabase, dates, permissions) + `src/admin/`
 
 ## 7. ข้อมูล (ตารางใหม่)

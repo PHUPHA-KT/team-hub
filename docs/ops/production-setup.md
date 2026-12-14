@@ -1,11 +1,11 @@
-# Production setup (Supabase project `xlmjtnfoacqhypieeitc`)
+# Production setup (Supabase project `ksidfxawxogrrjlcdgcs`)
 
 เอกสารนี้ให้ **ผู้ใช้เป็นคนรันเอง** ตามลำดับ ห้ามข้ามขั้น
 
 ## ข้อห้าม (อ่านก่อนเริ่ม)
 
 > **ห้ามรัน `npx supabase config push`**
-> config ในเครื่องมี `enable_signup = true` และ `site_url` เป็น localhost — จะเปลี่ยน auth ของ production และอาจทำให้ login ของเว็บเก่าพัง
+> config ในเครื่องมี `enable_signup = true` และ `site_url` เป็น localhost — จะเปลี่ยน auth ของ production และเปิดให้ใครก็สมัครได้
 
 > **ห้ามรัน `npx supabase db reset --linked` และ `npx supabase db push --include-seed`**
 > seed มีรหัสผ่านทดสอบที่เป็นสาธารณะ (`seed.sql` มีตัวกันไว้อีกชั้น คือปฏิเสธถ้า DB ไม่ว่าง แต่อย่าพึ่งมัน)
@@ -50,7 +50,7 @@ npx supabase login
 ## ขั้นที่ 2: Link project
 
 ```bash
-npx supabase link --project-ref xlmjtnfoacqhypieeitc
+npx supabase link --project-ref ksidfxawxogrrjlcdgcs
 ```
 
 ระบบจะถาม DB password ให้พิมพ์เองใน terminal (อย่าส่งให้ใครหรือวางในแชท)
