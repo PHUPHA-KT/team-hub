@@ -71,3 +71,18 @@ export const PERSON_COLORS: Swatch[] = [
   { bg: '#fdf1e6', fg: '#e07a29' },
 ]
 export const PERSON_UNASSIGNED: Swatch = { bg: '#f1f3f6', fg: '#5b6472' }
+
+/** Schedule entry status colours (Ref §7.2). */
+export const SCHEDULE_STATUS_COLORS = {
+  planned: { bg: '#eaf2fd', fg: '#1c6fd1' },
+  preparing: { bg: '#fdf3e3', fg: '#b9791b' },
+  firstout: { bg: '#f1ecfa', fg: '#6a3fb3' },
+  opened: { bg: '#e6f7ee', fg: '#1a9c6b' },
+} as const satisfies Record<'planned' | 'preparing' | 'firstout' | 'opened', Swatch>
+
+/** Countdown badge backgrounds (Ref §7.4); 'plain' has no badge. */
+export const COUNTDOWN_BADGE = {
+  overdue: '#e0403a',
+  today: '#e07a29',
+  soon: '#b9791b',
+} as const
