@@ -7,6 +7,13 @@ import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { UnlinkedPage } from './UnlinkedPage'
 import { usePrefs } from './usePrefs'
+import { useWorkRealtime } from '@/features/work/realtime'
+
+/** Mounted only in the signed-in layout, so the realtime channel exists once per session. */
+function WorkRealtime() {
+  useWorkRealtime()
+  return null
+}
 
 function Centered({ children }: { children: string }) {
   return <div className="flex min-h-screen items-center justify-center text-muted-foreground">{children}</div>
@@ -29,6 +36,7 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
+      <WorkRealtime />
       <Sidebar me={me} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar me={me} />

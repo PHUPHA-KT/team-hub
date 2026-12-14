@@ -9,6 +9,7 @@ import { TeamsPage } from '@/features/admin/teams/TeamsPage'
 import { PeoplePage } from '@/features/admin/people/PeoplePage'
 import { AccountsPage } from '@/features/admin/accounts/AccountsPage'
 import { Toaster } from '@/components/ui/sonner'
+import { UndoProvider } from '@/features/work/undo'
 import { TodayPage } from '@/features/today/TodayPage'
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
@@ -18,6 +19,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <HashRouter>
+          <UndoProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<AppShell />}>
@@ -32,6 +34,7 @@ export default function App() {
               <Route path="*" element={<ComingSoon />} />
             </Route>
           </Routes>
+          </UndoProvider>
         </HashRouter>
         <Toaster />
       </AuthProvider>

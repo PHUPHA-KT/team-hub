@@ -14,6 +14,7 @@ const meState: { data: Me | undefined; isLoading: boolean; error: Error | null }
 }
 
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
+vi.mock('@/features/work/realtime', () => ({ useWorkRealtime: () => undefined }))
 vi.mock('./usePrefs', () => ({
   usePrefs: () => ({
     prefs: { theme: 'dark', viewTeamId: null, autoToday: false },
