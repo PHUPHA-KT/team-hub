@@ -37,3 +37,8 @@ from k group by key having count(distinct id) > 1 order by n desc;
 ```
 
 Existing clashes do not break the migration, and they don't block edits that keep the same code.
+
+## Phase 4 money tables
+
+- `coin_usage.story_id`, `coin_usage.backlog_ep_id` and `income.story_id` have no `ON DELETE` action. The 30-day hard-delete job for stories (and backlog episodes) must delete or null the related money rows first, or an `ON DELETE` rule must be added. Decide this in phase 5.
+- The importer should set `legacy_id`, `created_by` and `by_person` as `postgres` (no JWT, so the guards and column grants are skipped). Authenticated users cannot insert those columns.
