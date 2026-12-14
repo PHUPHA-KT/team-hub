@@ -72,6 +72,11 @@ describe('DataPage', () => {
     expect(screen.getByText(/รอบจริง/)).toBeInTheDocument()
   })
 
+  test('says the export leaves out other users prefs', async () => {
+    renderPage()
+    expect(await screen.findByText(/ไม่รวมค่าตั้งส่วนตัวของคนอื่น \(user_prefs\)/)).toBeInTheDocument()
+  })
+
   test('export button dumps everything and creates one download', async () => {
     dumpAll.mockResolvedValue({ backed_up_at: 'x', tables: {} })
     const create = vi.fn(() => 'blob:x')

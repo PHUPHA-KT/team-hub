@@ -79,6 +79,9 @@ export function DataPage() {
         <div>
           <Button variant="outline" onClick={() => void exportAll()} disabled={busy}>ดาวน์โหลด JSON ทั้งหมด</Button>
         </div>
+        <p className="text-xs text-muted-foreground">
+          ไฟล์นี้ไม่รวมค่าตั้งส่วนตัวของคนอื่น (user_prefs) เพราะสิทธิ์อ่านไม่ถึง สำเนาเต็มคือ backup รายวัน
+        </p>
       </section>
 
       <section className="flex flex-col gap-2">
