@@ -152,7 +152,7 @@ declare
   v_name text;
   v_id uuid;
   v_n int;
-  v_linked int := 0;
+  v_suggest jsonb := '[]'::jsonb;
 begin
   if not public.is_admin() then
     raise exception 'เฉพาะแอดมิน' using errcode = 'P0001';
@@ -395,20 +395,19 @@ begin
   from jsonb_to_recordset(coalesce(p -> 'teams', '[]')) as x("legacyId" text, "splitRotate" jsonb, "splitLast" text, "splitNext" int)
   where t.legacy_id = x."legacyId";
 
-  -- 6. link people to accounts by exact display name (only when exactly one account matches)
-  with cand as (
-    select ip.id as person_id, (array_agg(u.id))[1] as user_id
+  -- 6. link suggestions only (display names are user-editable, so never auto-link):
+  -- unlinked payload people with exactly one same-named account that is not linked to anyone
+  select coalesce(jsonb_agg(jsonb_build_object('personName', c.name, 'email', c.email) order by c.name), '[]'::jsonb)
+  into v_suggest
+  from (
+    select pe.name, (array_agg(u.email))[1] as email
     from _imp_people ip
     join public.people pe on pe.id = ip.id and pe.user_id is null and pe.deleted_at is null
     join auth.users u on u.raw_user_meta_data ->> 'name' = pe.name
-    group by ip.id
+      and not exists (select 1 from public.people o where o.user_id = u.id)
+    group by pe.id, pe.name
     having count(*) = 1
-  )
-  update public.people pe set user_id = c.user_id
-  from cand c
-  where pe.id = c.person_id
-    and not exists (select 1 from public.people o where o.user_id = c.user_id);
-  get diagnostics v_linked = row_count;
+  ) c;
 
   perform set_config('app.importing', 'off', true);
 
@@ -421,7 +420,7 @@ begin
     on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at;
   end if;
 
-  return jsonb_build_object('counts', v_counts, 'linkedPeople', v_linked);
+  return jsonb_build_object('counts', v_counts, 'linkSuggestions', v_suggest);
 end;
 $$;
 

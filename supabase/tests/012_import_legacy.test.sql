@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(34);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -85,6 +85,12 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
 values ('a0000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000',
         'authenticated', 'authenticated', 'khon-a@test.local', '{"name":"คนเอ"}');
 
+-- an account named like a payload person but already linked to someone else: must not be suggested
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data)
+values ('a0000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-000000000000',
+        'authenticated', 'authenticated', 'khon-c@test.local', '{"name":"คนซี"}');
+update public.people set user_id = 'a0000000-0000-0000-0000-0000000000a2' where name = 'คนว่าง';
+
 -- ── access ──────────────────────────────────────────────────────────────────
 select act_as('lead1@test.local');
 select throws_ok($$select public.import_legacy(public.tp())$$, 'P0001', 'เฉพาะแอดมิน', 'lead cannot import');
@@ -100,8 +106,8 @@ select act_as('admin@test.local');
 select is(public.import_legacy(public.tp()),
   '{"counts":{"teams":1,"people":3,"team_members":2,"stories":3,"schedule_entries":1,"new_stories":1,"story_status":2,
     "backlog_episodes":2,"new_story_ticks":1,"team_notes":1,"day_links":1,"day_links_archive":1,"expenses":1,
-    "coin_usage":1,"income":1},"linkedPeople":1}'::jsonb,
-  'first run: counts per table and one linked person');
+    "coin_usage":1,"income":1},"linkSuggestions":[{"personName":"คนเอ","email":"khon-a@test.local"}]}'::jsonb,
+  'first run: counts per table and one link suggestion (linked account excluded)');
 select act_none();
 select is((select count(*)::int from public.stories where legacy_id like 'r\_a%'), 3, 'stories loaded');
 select is((select count(distinct chain_id)::int from public.stories s where legacy_id like 'r\_a%'), 3, 'story chains kept');
@@ -119,8 +125,14 @@ select is((select array_agg(p.name order by r.ord) from public.teams t,
 select is((select i.amount from public.income i), 1200::numeric, 'income duplicate: last wins');
 select is((select (split ->> 'by') is not null and (split -> 'order' ->> 0)::uuid = (select id from public.people where name = 'คนบี')
            from public.new_stories where legacy_id = 'n1'), true, 'split names resolved to people ids');
-select is((select user_id from public.people where name = 'คนเอ'), 'a0000000-0000-0000-0000-0000000000a1'::uuid,
-  'person linked to the account with the same name');
+select is((select user_id from public.people where name = 'คนเอ'), null,
+  'import never links an account by name');
+select is((select sent_to_new from public.schedule_entries where legacy_id = 'sc1'), true, 'schedule sent_to_new kept (guard bypass)');
+select is((select created_by from public.expenses where legacy_id = 'e1'), null, 'expense created_by stays null (guard bypass)');
+select is((select updated_by from public.team_notes where team_id = (select id from public.teams where legacy_id = '1')), null,
+  'team note updated_by stays null (guard bypass)');
+select is((select from_schedule_id = (select id from public.schedule_entries where legacy_id = 'sc1') and created_by is null
+           from public.new_stories where legacy_id = 'n1'), true, 'new story keeps from_schedule_id and null created_by (guard bypass)');
 select is((select count(*)::int from public.people where name = 'คนซี' and user_id is null), 1, 'unmatched person left unlinked');
 select is(current_setting('app.importing', true), 'off', 'importing flag reset after the call');
 select is((select value ->> 'final' from public.app_state where key = 'last_import'), 'false', 'last_import recorded');
@@ -134,13 +146,13 @@ select act_as('admin@test.local');
 select is(public.import_legacy(public.tp()),
   '{"counts":{"teams":1,"people":3,"team_members":2,"stories":3,"schedule_entries":1,"new_stories":1,"story_status":2,
     "backlog_episodes":2,"new_story_ticks":1,"team_notes":1,"day_links":1,"day_links_archive":1,"expenses":1,
-    "coin_usage":1,"income":1},"linkedPeople":0}'::jsonb,
-  'second run: same counts');
+    "coin_usage":1,"income":1},"linkSuggestions":[{"personName":"คนเอ","email":"khon-a@test.local"}]}'::jsonb,
+  'second run: same counts and suggestions');
 select act_none();
 select is((select id::text from public.teams where legacy_id = '1'), (select v from public.t_ids where k = 'team'), 'team id kept');
 select is((select count(*)::int from public.people p join public.t_ids t on t.k = 'p:' || p.name and t.v = p.id::text
            where p.legacy_name is not null), 3, 'people ids kept');
-select is((select user_id from public.people where name = 'คนเอ'), 'a0000000-0000-0000-0000-0000000000a1'::uuid, 'link survives');
+select is((select user_id from public.people where name = 'คนเอ'), null, 'still unlinked after rerun');
 select is((select role from public.team_members where person_id = (select id from public.people where name = 'คนเอ')),
   'lead', 'changed role survives');
 select is((select count(*)::int from public.stories where legacy_id like 'r\_a%')
