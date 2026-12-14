@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import type { Me } from '@/features/auth/useMe'
 import type { Story } from '@/features/work/types'
+import type { NewStory, ScheduleEntry } from '@/features/newstory/types'
+import { card as newCard } from '@/features/newstory/fixtures'
 import { UndoProvider } from '@/features/work/undo'
 import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
 import { PromptProvider } from '@/features/work/components/PromptDialog'
@@ -37,6 +39,12 @@ vi.mock('@/features/work/api', () => ({
   setLastEp: vi.fn(),
 }))
 
+const ns: { cards: NewStory[]; entries: ScheduleEntry[] } = { cards: [], entries: [] }
+vi.mock('@/features/newstory/api', () => ({
+  useNewStories: () => ({ data: ns.cards }),
+  useSchedule: () => ({ data: ns.entries }),
+}))
+
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
   link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
@@ -45,6 +53,10 @@ const base: Story = {
 const baseMe: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }
 const lead: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'lead' }] }
 const member: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'member' }] }
+
+function Where() {
+  return <div data-testid="where">{useLocation().pathname}</div>
+}
 
 function setup(me: Me = lead, url = '/all') {
   meState.data = me
@@ -55,6 +67,7 @@ function setup(me: Me = lead, url = '/all') {
         <ConfirmProvider>
           <PromptProvider>
             <AllStoriesPage />
+            <Where />
           </PromptProvider>
         </ConfirmProvider>
       </UndoProvider>
@@ -70,6 +83,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.stories = []
   state.deleted = []
+  ns.cards = []
+  ns.entries = []
 })
 
 describe('table', () => {
@@ -254,5 +269,57 @@ describe('trash', () => {
     const user = setup(lead)
     await user.click(screen.getByRole('button', { name: '🗑 ลบแล้ว (30 วัน)' }))
     expect(screen.queryByRole('button', { name: '↩ กู้คืน' })).toBeNull()
+  })
+})
+
+describe('global search: new stories and schedule', () => {
+  const sched = (o: Partial<ScheduleEntry> & Pick<ScheduleEntry, 'id' | 'code'>): ScheduleEntry => ({
+    teamId: 't1', openDate: null, firstDate: null, personId: null, link: '', note: '', status: 'planned', sentToNew: false, chainId: `c-${o.id}`, ...o,
+  })
+
+  test('shows matching new stories and schedule entries, and navigates on click', async () => {
+    ns.cards = [newCard({ id: 'n1', code: '18-28-แรก' }), newCard({ id: 'n2', code: '99-1' })]
+    ns.entries = [sched({ id: 's1', code: '18-28-แรก', openDate: '2026-12-20', status: 'preparing' }), sched({ id: 's2', code: '77-7' })]
+    const user = setup(lead, '/all?q=18-28')
+    expect(screen.getByText('เรื่องเปิดใหม่ (1)')).toBeTruthy()
+    expect(screen.getByText('กำหนดการ (1)')).toBeTruthy()
+    const n = screen.getByTestId('new-hit-n1')
+    expect(within(n).getByText('18-28-แรก')).toBeTruthy()
+    expect(within(n).getByText('ทีม1')).toBeTruthy()
+    expect(within(n).getByText('ยังไม่เริ่ม')).toBeTruthy()
+    const s = screen.getByTestId('sched-hit-s1')
+    expect(within(s).getByText('18-28-แรก')).toBeTruthy()
+    expect(within(s).getByText('กำลังเตรียม')).toBeTruthy()
+    expect(screen.queryByText('99-1')).toBeNull()
+    expect(screen.queryByText('77-7')).toBeNull()
+    await user.click(n)
+    expect(screen.getByTestId('where').textContent).toBe('/new')
+  })
+
+  test('schedule hit navigates to /schedule; match is case-insensitive', async () => {
+    ns.entries = [sched({ id: 's1', code: 'ABC-1' })]
+    const user = setup(lead, '/all?q=abc')
+    await user.click(screen.getByTestId('sched-hit-s1'))
+    expect(screen.getByTestId('where').textContent).toBe('/schedule')
+  })
+
+  test('badges: deleted, done, promoted, in progress; no team shows a dash', () => {
+    ns.cards = [
+      newCard({ id: 'a', code: 'z-a', deletedAt: '2026-12-11T00:00:00Z' }),
+      newCard({ id: 'b', code: 'z-b', doneAt: '2026-12-11T00:00:00Z' }),
+      newCard({ id: 'c', code: 'z-c', promotedStoryId: 'st', promotedCode: 'z-c' }),
+      newCard({ id: 'd', code: 'z-d', ticks: { p1: '2026-12-11T00:00:00Z' }, teamId: 'tx' }),
+    ]
+    setup(lead, '/all?q=z-')
+    expect(within(screen.getByTestId('new-hit-a')).getByText('ลบแล้ว')).toBeTruthy()
+    expect(within(screen.getByTestId('new-hit-b')).getByText('เสร็จแล้ว')).toBeTruthy()
+    expect(within(screen.getByTestId('new-hit-c')).getByText('อยู่ในงานประจำแล้ว')).toBeTruthy()
+    expect(within(screen.getByTestId('new-hit-d')).getByText('—')).toBeTruthy()
+  })
+
+  test('no sections when the search is empty', () => {
+    ns.cards = [newCard({ id: 'n1', code: '18-28' })]
+    setup(lead, '/all')
+    expect(screen.queryByText(/เรื่องเปิดใหม่ \(/)).toBeNull()
   })
 })

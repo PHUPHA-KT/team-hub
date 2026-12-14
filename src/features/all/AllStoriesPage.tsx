@@ -12,6 +12,7 @@ import { lcIsDue } from '@/lib/work/time'
 import { compareLc, compareStories } from './allLogic'
 import { LcCell } from './LcCell'
 import { NameCell } from './NameCells'
+import { NewAndScheduleHits } from './NewAndScheduleHits'
 import { TrashList } from './TrashList'
 import { Input } from '@/components/ui/input'
 
@@ -138,6 +139,8 @@ export function AllStoriesPage() {
           </tbody>
         </table>
       </div>
+
+      <NewAndScheduleHits search={search} teams={teams} />
     </div>
   )
 }
