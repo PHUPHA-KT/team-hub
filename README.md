@@ -17,3 +17,9 @@ npm run dev
 npm test             # unit tests (vitest)
 npx supabase test db # database tests (pgTAP)
 ```
+
+## Deploy
+
+GitHub Actions (`.github/workflows/deploy.yml`) builds and deploys `main` to GitHub Pages.
+Set repo **variables** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the anon key is public by design; never use the `service_role` key).
+First-time production database setup: [docs/ops/production-setup.md](docs/ops/production-setup.md).
