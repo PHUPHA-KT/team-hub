@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "app_state": {
+                  Row: {
+                    "key": string,"updated_at": string | null,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"updated_at"?: string | null,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "key"?: string,"updated_at"?: string | null,"value"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"at": string,"diff": Json | null,"id": number,"row_id": string | null,"story_id": string | null,"table_name": string,"team_id": string | null,"user_id": string | null
                   }
@@ -62,6 +76,20 @@ isOneToOne: false
       referencedRelation: "stories"
       referencedColumns: ["id"]
     }
+                  ]
+                },"backup_status": {
+                  Row: {
+                    "at": string,"counts": NonNullable<Json>,"id": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at": string,"counts": NonNullable<Json>,"id"?: boolean
+                  }
+                  Update: {
+                    "at"?: string,"counts"?: NonNullable<Json>,"id"?: boolean
+                  }
+                  Relationships: [
+                    
                   ]
                 },"coin_platforms": {
                   Row: {
@@ -450,6 +478,9 @@ isOneToOne: true
               "display_name": string,"email": string,"is_admin": boolean,"is_backup": boolean,"last_sign_in_at": string,"person_id": string,"person_name": string,"user_id": string
             }[]
                            },
+"admin_set_backup":
+{ Args: { "p_on": boolean,"p_user": string }; Returns: undefined
+                           },
 "archive_day_links":
 { Args: { "p_by_name": string }; Returns: undefined
                            },
@@ -563,8 +594,14 @@ isOneToOne: true
 "promote_new_story":
 { Args: { "p_id": string,"p_story": Json }; Returns: string
                            },
+"purge_trash":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "recalc_story_coins":
 { Args: { "p_apply": boolean,"p_story": string }; Returns: Json
+                           },
+"record_backup":
+{ Args: { "p_counts": Json }; Returns: undefined
                            },
 "record_coin_use":
 { Args: { "p_ep": string,"p_ep_id": string,"p_story": string }; Returns: undefined
