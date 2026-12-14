@@ -152,12 +152,12 @@ describe('DayLinksBar', () => {
     expect(toastSuccess).toHaveBeenCalledWith('เก็บเข้าคลังแล้ว ล้างลิงก์เรียบร้อย')
   })
 
-  test('unlinked account archives under its email', async () => {
+  test('unlinked account never sends its email as the name', async () => {
     const user = setup({ ...me, person: null })
     await openBar(user)
     await user.click(screen.getByRole('button', { name: /ล้าง\+เก็บเข้าคลัง/ }))
     await user.click(screen.getByRole('button', { name: 'ตกลง' }))
-    await vi.waitFor(() => expect(api.archiveDayLinks).toHaveBeenCalledWith('a@test.local'))
+    await vi.waitFor(() => expect(api.archiveDayLinks).toHaveBeenCalledWith(''))
   })
 
   test('backup sees links but no action buttons', async () => {

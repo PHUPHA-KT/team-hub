@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(143);
+select plan(149);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -376,6 +376,33 @@ end $$;
 select is((select count(*)::int from public.day_links_archive), 52, 'archive keeps the newest 52');
 select is((select count(*)::int from public.day_links_archive where jsonb_array_length(links) = 5), 0,
   'oldest archive was trimmed');
+
+-- unlinked account (no person, not admin): cannot write day links or archive
+reset role;
+insert into auth.users (id, instance_id, aud, role, email)
+values ('a0000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000000',
+        'authenticated', 'authenticated', 'unlinked@test.local');
+select act_as('unlinked@test.local');
+select throws_ok($$insert into public.day_links (day, url, sort) values ('จันทร์', 'https://example.com/u', 1)$$,
+  '42501', null, 'unlinked account cannot insert day_links');
+select throws_ok($$select public.archive_day_links('x')$$,
+  'P0001', 'ไม่มีสิทธิ์ในทีมนี้', 'unlinked account: archive_day_links');
+
+-- saved_by_name is derived server-side, p_by is ignored
+select act_as('member1@test.local');
+select lives_ok($$insert into public.day_links (day, url, sort) values ('จันทร์', 'https://example.com/n', 1)$$,
+  'member1 adds a link before archiving');
+select lives_ok($$select public.archive_day_links('a@evil.example')$$, 'archive with a forged name');
+select is((select saved_by_name from public.day_links_archive order by saved_at desc limit 1),
+  (select name from public.people where id = public.my_person_id()), 'saved_by_name = people.name, not p_by');
+-- admin without a person falls back to profile display_name / แอดมิน
+reset role;
+update public.profiles set display_name = null where user_id = (select id from auth.users where email = 'admin@test.local');
+select act_as('admin@test.local');
+insert into public.day_links (day, url, sort) values ('จันทร์', 'https://example.com/adm', 1);
+select public.archive_day_links('admin@test.local');
+select ok((select saved_by_name from public.day_links_archive order by saved_at desc limit 1) not like '%@%',
+  'saved_by_name never an email');
 
 -- ── move_person_team ────────────────────────────────────────────────────────
 select act_as('lead1@test.local');

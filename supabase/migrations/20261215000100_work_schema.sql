@@ -55,6 +55,7 @@ create table public.story_status (
   set_at timestamptz default now(),
   primary key (story_id, week_start, day)
 );
+create index story_status_week_idx on public.story_status (week_start);
 
 -- ── backlog_episodes ────────────────────────────────────────────────────────
 create table public.backlog_episodes (

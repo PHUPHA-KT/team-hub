@@ -47,7 +47,7 @@ export function DayLinksBar({ me }: { me: Me }) {
 
   async function clearAndArchive() {
     if (!(await confirm({ title: 'ล้าง + เก็บเข้าคลัง', message: `เก็บลิงก์ชุดนี้ (${links.length} ลิงก์) เข้าคลังย้อนหลัง แล้วล้างเพื่อตั้งชุดใหม่?` }))) return
-    if (await archiveDayLinks(me.person?.name ?? me.email)) toast.success('เก็บเข้าคลังแล้ว ล้างลิงก์เรียบร้อย')
+    if (await archiveDayLinks(me.person?.name ?? '')) toast.success('เก็บเข้าคลังแล้ว ล้างลิงก์เรียบร้อย')
   }
 
   /** Drop on a link inserts before it (`beforeId`); drop on the box appends. Same position does nothing. */

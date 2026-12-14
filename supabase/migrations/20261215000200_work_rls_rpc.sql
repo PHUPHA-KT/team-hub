@@ -178,16 +178,17 @@ create policy backlog_delete on public.backlog_episodes for delete to authentica
 -- ── day_links (shared by every team; backup is read-only) ───────────────────
 create policy day_links_select on public.day_links for select to authenticated using (true);
 create policy day_links_insert on public.day_links for insert to authenticated
-  with check (not public.is_backup());
+  with check ((public.is_admin() or public.my_person_id() is not null) and not public.is_backup());
 create policy day_links_update on public.day_links for update to authenticated
-  using (not public.is_backup()) with check (not public.is_backup());
+  using ((public.is_admin() or public.my_person_id() is not null) and not public.is_backup())
+  with check ((public.is_admin() or public.my_person_id() is not null) and not public.is_backup());
 create policy day_links_delete on public.day_links for delete to authenticated
-  using (not public.is_backup());
+  using ((public.is_admin() or public.my_person_id() is not null) and not public.is_backup());
 
 -- Archive rows are inserted only by archive_day_links().
 create policy day_links_archive_select on public.day_links_archive for select to authenticated using (true);
 create policy day_links_archive_delete on public.day_links_archive for delete to authenticated
-  using (not public.is_backup());
+  using ((public.is_admin() or public.my_person_id() is not null) and not public.is_backup());
 
 -- ── Member RPCs ─────────────────────────────────────────────────────────────
 
@@ -459,22 +460,29 @@ end;
 $$;
 
 -- Snapshot all day links into the archive, clear them, keep the newest 52 snapshots.
+-- p_by_name is accepted for signature compatibility but ignored: the saver's name is derived
+-- server-side (person name, else profile display name, else 'แอดมิน'); never the email.
 create function public.archive_day_links(p_by_name text) returns void
 language plpgsql security definer set search_path = public as $$
-declare v_links jsonb;
+declare v_name text;
 begin
-  if auth.uid() is null or public.is_backup() then
+  if auth.uid() is null or public.is_backup()
+     or not (public.is_admin() or public.my_person_id() is not null) then
     raise exception 'ไม่มีสิทธิ์ในทีมนี้' using errcode = 'P0001';
   end if;
-  select jsonb_agg(jsonb_build_object('day', l.day, 'url', l.url, 'label', l.label)
-         order by array_position(array['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'], l.day), l.sort)
-    into v_links from public.day_links l;
-  if v_links is null then
-    return; -- nothing to archive
-  end if;
+  select coalesce(
+           (select p.name from public.people p where p.id = public.my_person_id()),
+           (select nullif(btrim(pr.display_name), '') from public.profiles pr where pr.user_id = auth.uid()),
+           'แอดมิน')
+    into v_name;
+  -- delete + insert in one statement so links added concurrently are never dropped unarchived
+  with d as (delete from public.day_links returning *)
   insert into public.day_links_archive (saved_at, saved_by, saved_by_name, links)
-  values (clock_timestamp(), auth.uid(), coalesce(btrim(p_by_name), ''), v_links);
-  delete from public.day_links where true;
+  select clock_timestamp(), auth.uid(), v_name,
+         jsonb_agg(jsonb_build_object('day', d.day, 'url', d.url, 'label', d.label)
+           order by array_position(array['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'], d.day), d.sort)
+  from d
+  having count(*) > 0; -- nothing to archive
   delete from public.day_links_archive
   where id in (
     select a.id from public.day_links_archive a order by a.saved_at desc, a.id offset 52
