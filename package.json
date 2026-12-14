@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "typecheck": "tsc -b --noEmit",
-    "deploy": "bash scripts/deploy-pages.sh"
+    "deploy": "bash scripts/deploy-pages.sh",
+    "migrate": "tsx --tsconfig tsconfig.tools.json tools/migrate/cli.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
