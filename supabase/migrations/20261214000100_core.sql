@@ -69,6 +69,7 @@ $$;
 create function public.team_role(p_team uuid) returns text
 language sql stable security definer set search_path = public as $$
   select tm.role from public.team_members tm
+  join public.teams t on t.id = tm.team_id and t.deleted_at is null
   where tm.team_id = p_team and tm.person_id = public.my_person_id()
 $$;
 
@@ -86,6 +87,7 @@ create function public.is_lead_anywhere() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from public.team_members tm
+    join public.teams t on t.id = tm.team_id and t.deleted_at is null
     where tm.person_id = public.my_person_id() and tm.role = 'lead'
   )
 $$;

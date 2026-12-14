@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(17);
 
 select has_table('public', 'profiles', 'profiles exists');
 select has_table('public', 'people', 'people exists');
@@ -33,6 +33,17 @@ select throws_ok(
   $$insert into public.team_members(team_id, person_id, role)
     select t.id, p.id, 'boss' from public.teams t, public.people p where t.name='ทีมทดสอบ' and p.name='เหนือ'$$,
   '23514', null, 'bad role rejected');
+
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002"}', true);
+select is(public.is_lead_of('c0000000-0000-0000-0000-000000000001'), true, 'lead1 leads live team1');
+reset role;
+update public.teams set deleted_at = now() where id = 'c0000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select is(public.is_lead_of('c0000000-0000-0000-0000-000000000001'), false, 'no lead rights on soft-deleted team');
+select is(public.is_lead_anywhere(), false, 'not lead anywhere after team soft-deleted');
+reset role;
 
 select * from finish();
 rollback;
