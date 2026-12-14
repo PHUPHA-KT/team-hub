@@ -14,7 +14,11 @@ import { PERSON_COLORS, PERSON_UNASSIGNED } from '@/lib/work/colors'
 import { filterStories, isEffectivelyDropped, itemDays, pendingEpsByPerson, weekEpCount } from '@/lib/work/stories'
 import { DAY_ORDER, WEEKDAYS, isDateToday, workDay } from '@/lib/work/time'
 import { StoryOverlays, useStoryActions, type Overlay } from './StoryOverlays'
-import { RecurringFilters, type FilterMember } from './RecurringFilters'
+import { RecurringFilters, filterToggleLabel, type FilterMember } from './RecurringFilters'
+import { MissedStrip } from './MissedStrip'
+import { SeasonStrip } from './SeasonStrip'
+import { StatsBar } from './StatsBar'
+import { WorkloadCards } from './WorkloadCards'
 
 export interface RecurringPageProps {
   onAddStory?: () => void
@@ -61,6 +65,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const [showDropped, setShowDropped] = useState(false)
   const [showOnlyPending, setShowOnlyPending] = useState(false)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
 
@@ -107,6 +112,14 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const resetPending = () => setShowOnlyPending(false)
   const setDay = (d: DayFilter) => { setDayFilterState(d); resetPending() }
   const setPerson = (p: string) => { setPersonFilter(p); resetPending() }
+
+  function showPending() {
+    setPersonFilter('ทั้งหมด')
+    setDayFilterState('ทั้งหมด')
+    setShowDropped(false)
+    setShowOnlyPending(true)
+    window.scrollTo?.({ top: 0 })
+  }
 
   function undropped(s: Story) {
     const first = s.days[0]
@@ -168,23 +181,58 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
         {canAdd && <Button onClick={onAddStory ?? (() => setOverlay({ kind: 'add' }))}>+ เพิ่มเรื่อง</Button>}
       </div>
 
-      <RecurringFilters
-        myPerson={me.person}
-        myPendingTotal={myPendingTotal}
-        today={today}
-        autoToday={prefs.autoToday}
-        dayFilter={dayFilter}
-        personFilter={personFilter}
-        showDropped={showDropped}
-        showOnlyPending={showOnlyPending}
-        members={scopeMembers}
-        onMyWork={() => me.person && setPerson(me.person.id)}
-        onMyPending={myPending}
-        onToggleDropped={() => { setShowDropped((v) => !v); resetPending() }}
-        onToggleAuto={toggleAuto}
-        onDay={setDay}
-        onPerson={setPerson}
-      />
+      <StatsBar stories={stories} statuses={statuses} onShowPending={showPending} />
+
+      {!showDropped && (
+        <>
+          <MissedStrip
+            stories={stories}
+            statuses={statuses}
+            personId={personFilter === 'ทั้งหมด' ? undefined : personFilter}
+            nameOf={nameOf}
+            readOnly={me.isBackup}
+          />
+          <SeasonStrip
+            stories={stories}
+            personFilter={personFilter}
+            memberIds={scopeMembers.map((m) => m.personId)}
+            nameOf={nameOf}
+            canCheck={(s) => !me.isBackup && (me.isAdmin || me.teams.some((t) => t.teamId === s.teamId))}
+            canEdit={(s) => !me.isBackup && isLeadOf(me, s.teamId)}
+            onEdit={(s) => setOverlay({ kind: 'edit', storyId: s.id })}
+          />
+        </>
+      )}
+
+      <Button type="button" variant="outline" className="justify-start md:hidden" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+        {filterToggleLabel({
+          open: filtersOpen,
+          dayFilter,
+          personName: scopeMembers.find((m) => m.personId === personFilter)?.name,
+          showOnlyPending,
+          showDropped,
+        })}
+      </Button>
+      <div className={filtersOpen ? 'grid gap-4' : 'hidden gap-4 md:grid'}>
+        <WorkloadCards stories={stories} members={scopeMembers} myPersonId={myPersonId} personFilter={personFilter} onPick={setPerson} />
+        <RecurringFilters
+          myPerson={me.person}
+          myPendingTotal={myPendingTotal}
+          today={today}
+          autoToday={prefs.autoToday}
+          dayFilter={dayFilter}
+          personFilter={personFilter}
+          showDropped={showDropped}
+          showOnlyPending={showOnlyPending}
+          members={scopeMembers}
+          onMyWork={() => me.person && setPerson(me.person.id)}
+          onMyPending={myPending}
+          onToggleDropped={() => { setShowDropped((v) => !v); resetPending() }}
+          onToggleAuto={toggleAuto}
+          onDay={setDay}
+          onPerson={setPerson}
+        />
+      </div>
 
       {groups.length === 0 ? (
         <p className="py-8 text-center text-muted-foreground">{showDropped ? 'ยังไม่มีเรื่องที่ดรอป/จบซีซั่น' : 'ไม่พบเรื่องที่ตรงกับตัวกรอง'}</p>

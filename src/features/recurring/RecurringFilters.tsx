@@ -85,3 +85,23 @@ export function RecurringFilters(p: RecurringFiltersProps) {
     </div>
   )
 }
+
+export interface FilterToggleInput {
+  open: boolean
+  dayFilter: DayName | 'ทั้งหมด'
+  personName: string | undefined
+  showOnlyPending: boolean
+  showDropped: boolean
+}
+
+/** Mobile filter-toggle text: the button name plus the non-default filters, or the close label while open. */
+export function filterToggleLabel(i: FilterToggleInput): string {
+  if (i.open) return '✕ ปิดตัวกรอง'
+  const parts = [
+    i.dayFilter !== 'ทั้งหมด' ? i.dayFilter : '',
+    i.personName ?? '',
+    i.showOnlyPending ? 'เฉพาะตอนค้าง' : '',
+    i.showDropped ? 'ดรอป/จบ' : '',
+  ].filter(Boolean)
+  return ['🔍 ตัวกรอง', ...parts].join(' · ')
+}

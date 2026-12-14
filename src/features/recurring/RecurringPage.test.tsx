@@ -58,6 +58,8 @@ vi.mock('@/features/work/api', () => ({
   removeBacklog: vi.fn(),
   clearBacklog: vi.fn(),
   setLastEp: vi.fn(),
+  missedToBacklog: vi.fn(),
+  seasonCheck: vi.fn(),
 }))
 
 const base: Story = {
@@ -110,6 +112,15 @@ beforeEach(() => {
 })
 
 describe('RecurringPage', () => {
+  test('alert bar ดูงานค้าง switches to pending-only mode', async () => {
+    const user = setup()
+    expect(screen.getByText('มีงานค้างอยู่ 1 ตอน จาก 1 เรื่อง — อย่าลืมเคลียร์นะ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ดูงานค้าง' }))
+    expect(screen.getByRole('button', { name: /เฉพาะงานค้าง/ })).toBeInTheDocument()
+    row('s4', 'พุธ')
+    noRow('s1', 'จันทร์')
+  })
+
   test('＋ ตอน opens the backlog dialog; rows show last-ep badge and backlog chips', async () => {
     const user = setup()
     await user.click(screen.getByRole('button', { name: 'พุธ' }))
