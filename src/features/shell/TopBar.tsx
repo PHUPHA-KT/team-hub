@@ -1,0 +1,57 @@
+import { useQuery } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
+import type { Me } from '@/features/auth/useMe'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { usePrefs } from './usePrefs'
+
+export function TopBar({ me }: { me: Me }) {
+  const { prefs, setPrefs } = usePrefs()
+
+  const { data: allTeams } = useQuery({
+    queryKey: ['teams', 'live'],
+    enabled: me.isAdmin,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('teams').select('id, name, sort').is('deleted_at', null).order('sort')
+      if (error) throw error
+      return data
+    },
+  })
+
+  const teams = me.isAdmin
+    ? (allTeams ?? []).map((t) => ({ id: t.id, name: t.name }))
+    : me.teams.map((t) => ({ id: t.teamId, name: t.teamName }))
+  const showAll = me.isAdmin
+  const light = prefs.theme === 'light'
+
+  return (
+    <header className="flex items-center gap-3 border-b border-border bg-background px-4 py-2">
+      <select
+        aria-label="ทีม"
+        className="h-8 rounded-sm border border-input bg-card px-2 text-sm"
+        value={prefs.viewTeamId ?? ''}
+        onChange={(e) => void setPrefs({ viewTeamId: e.target.value || null })}
+      >
+        {showAll && <option value="">ทุกทีม</option>}
+        {teams.map((t) => (
+          <option key={t.id} value={t.id}>{t.name}</option>
+        ))}
+      </select>
+      <Input disabled className="max-w-sm" placeholder="ค้นหารหัส / ชื่อเรื่อง…" aria-label="ค้นหา" />
+      <div className="ml-auto">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+            {me.person?.name ?? me.email}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => void setPrefs({ theme: light ? 'dark' : 'light' })}>
+              {light ? 'โหมดมืด' : 'โหมดสว่าง'}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => supabase.auth.signOut()}>ออกจากระบบ</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  )
+}
