@@ -57,6 +57,7 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
       const { teamId, split } = cardRef.current
       const team = teams.find((t) => t.id === teamId)
       if (!team) {
+        toast.error('โหลดข้อมูลทีมไม่สำเร็จ')
         closeRef.current()
         return
       }
@@ -171,6 +172,8 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
                   onDragStart={(e) => {
                     setDrag(i)
                     e.dataTransfer.effectAllowed = 'move'
+                    // Firefox cancels a drag that carries no data.
+                    e.dataTransfer.setData('text/plain', String(i))
                   }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {

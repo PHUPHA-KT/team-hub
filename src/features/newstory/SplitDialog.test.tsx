@@ -29,8 +29,7 @@ beforeEach(() => {
   teamState.teams = [team()]
 })
 
-function open(c = card({ id: 'c1', code: '18-30' }), onClose = vi.fn()) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function open(c = card({ id: 'c1', code: '18-30' }), onClose = vi.fn(), qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <QueryClientProvider client={qc}>
       <SplitDialog card={c} nameOf={nameOf} onClose={onClose} />
@@ -93,6 +92,7 @@ describe('SplitDialog', () => {
     fireEvent.dragStart(rows[0]!, { dataTransfer: dt })
     fireEvent.dragOver(rows[2]!, { dataTransfer: dt })
     fireEvent.drop(rows[2]!, { dataTransfer: dt })
+    expect(dt.setData).toHaveBeenCalledWith('text/plain', '0')
     expect(names()).toEqual(['คนC', 'คนA', 'คนB', 'คนZ'])
   })
 
@@ -130,6 +130,36 @@ describe('SplitDialog', () => {
     expect(api.saveSplit).not.toHaveBeenCalled()
   })
 
+  test('a failed save keeps the dialog open without a success toast', async () => {
+    api.saveSplit.mockResolvedValueOnce(false)
+    const onClose = open()
+    await screen.findByText('✂ แบ่งตอน — 18-30')
+    await userEvent.type(screen.getByLabelText('ถึงตอน'), '5')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(api.saveSplit).toHaveBeenCalled())
+    expect(toastSuccess).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('✂ แบ่งตอน — 18-30')).toBeInTheDocument()
+  })
+
+  test('a rejected clipboard toasts the browser message', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('no'))
+    open()
+    await screen.findByText('✂ แบ่งตอน — 18-30')
+    await user.type(screen.getByLabelText('ถึงตอน'), '5')
+    await user.click(screen.getByRole('button', { name: '📋 คัดลอก' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต)'))
+    expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  test('a missing team toasts and closes', async () => {
+    teamState.teams = []
+    const onClose = open()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(toastError).toHaveBeenCalledWith('โหลดข้อมูลทีมไม่สำเร็จ')
+  })
+
   test('a team with nobody toasts and does not open', async () => {
     teamState.teams = [team({ splitRotate: [], splitLast: null, members: [] })]
     const onClose = open()
@@ -139,8 +169,10 @@ describe('SplitDialog', () => {
   })
 
   test('the pointer is read fresh when the dialog opens', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(['teams'], [team({ splitNext: 1 })])
     teamState.teams = [team({ splitNext: 2 })]
-    open()
+    open(card({ id: 'c1', code: '18-30' }), vi.fn(), qc)
     await screen.findByText('✂ แบ่งตอน — 18-30')
     expect(names()).toEqual(['คนC', 'คนA', 'คนB', 'คนZ'])
   })
