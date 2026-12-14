@@ -6,6 +6,10 @@
 # 'Continue': Windows PowerShell 5.1 turns any native stderr line (git progress) into a
 # terminating error under 'Stop'; failures are checked through $LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
+# npm/node print UTF-8; without this Windows PowerShell 5.1 decodes their Thai output with the
+# OEM code page and the log/notification show mojibake.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = Resolve-Path (Join-Path $here '..\..')
 $log = Join-Path $here 'backup.log'
