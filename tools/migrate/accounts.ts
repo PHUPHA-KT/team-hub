@@ -18,7 +18,9 @@ async function writableColumns(db: Queryable, table: string): Promise<string[]> 
   return rows.map((r: Row) => String(r.column_name))
 }
 
-async function insertRow(db: Queryable, table: string, cols: string[], row: Row): Promise<void> {
+async function insertRow(db: Queryable, table: string, writable: string[], row: Row): Promise<void> {
+  // only columns present in the source row: a missing key would become an explicit NULL
+  const cols = writable.filter((c) => Object.prototype.hasOwnProperty.call(row, c))
   const list = cols.map(quote).join(', ')
   await db.query(
     `insert into auth.${table} (${list}) select ${list} from jsonb_populate_record(null::auth.${table}, $1::jsonb)`,
@@ -33,8 +35,9 @@ async function insertRow(db: Queryable, table: string, cols: string[], row: Row)
  * `profiles` rows come from the handle_new_user trigger, not from here.
  */
 export async function copyAccounts(oldDb: Queryable, newDb: Queryable, opts: { write: boolean }): Promise<AccountsResult> {
-  const users = (await oldDb.query('select * from auth.users order by created_at')).rows as Row[]
-  const identities = (await oldDb.query('select * from auth.identities')).rows as Row[]
+  // Postgres serialises every value (timestamps keep microseconds and their zone), so rows never pass through JS Dates.
+  const users = (await oldDb.query('select to_jsonb(u) as j from auth.users u order by u.created_at')).rows.map((r: Row) => r.j as Row)
+  const identities = (await oldDb.query('select to_jsonb(i) as j from auth.identities i')).rows.map((r: Row) => r.j as Row)
   const existing = (await newDb.query('select id, email from auth.users')).rows as Row[]
 
   const ids = new Set(existing.map((r) => String(r.id)))

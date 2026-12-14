@@ -120,7 +120,7 @@ describe('accounts', () => {
       return Promise.resolve({
         query: (sql: string) => {
           calls.push({ db, sql })
-          if (db === 'old' && /from auth\.users/.test(sql)) return Promise.resolve({ rows: [{ id: 'u1', email: 'a@example.test' }] })
+          if (db === 'old' && /from auth\.users/.test(sql)) return Promise.resolve({ rows: [{ j: { id: 'u1', email: 'a@example.test' } }] })
           if (/information_schema/.test(sql)) return Promise.resolve({ rows: [{ column_name: 'id' }] })
           return Promise.resolve({ rows: [] })
         },

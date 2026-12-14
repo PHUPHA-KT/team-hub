@@ -4,8 +4,8 @@ import { copyAccounts, type Queryable } from './accounts'
 type Call = { sql: string; params?: unknown[] }
 
 const OLD_USERS = [
-  { id: 'u1', email: 'a@example.test', created_at: '2026-01-01' },
-  { id: 'u2', email: 'b@example.test', created_at: '2026-01-02' },
+  { id: 'u1', email: 'a@example.test', created_at: '2026-01-01T00:00:00.123456+00:00', confirmed_at_plain: 'x' },
+  { id: 'u2', email: 'b@example.test', created_at: '2026-01-02T00:00:00+00:00', confirmed_at_plain: 'x' },
 ]
 const OLD_IDENTITIES = [
   { id: 'i1', user_id: 'u1', provider: 'email' },
@@ -17,8 +17,8 @@ function fakeOld() {
   const db: Queryable = {
     query: (sql, params) => {
       calls.push({ sql, params })
-      if (/from auth\.users/.test(sql)) return Promise.resolve({ rows: OLD_USERS })
-      if (/from auth\.identities/.test(sql)) return Promise.resolve({ rows: OLD_IDENTITIES })
+      if (/from auth\.users/.test(sql)) return Promise.resolve({ rows: OLD_USERS.map((j) => ({ j })) })
+      if (/from auth\.identities/.test(sql)) return Promise.resolve({ rows: OLD_IDENTITIES.map((j) => ({ j })) })
       return Promise.resolve({ rows: [] })
     },
   }
@@ -115,5 +115,24 @@ describe('copyAccounts', () => {
     expect(u.sql).toContain('("id", "email", "confirmed_at_plain")')
     expect(i.sql).toContain('("id", "user_id", "provider")')
     expect(i.sql).not.toContain('"email"')
+  })
+
+  it('leaves out target columns the source row lacks (no explicit NULL)', async () => {
+    const o = fakeOld()
+    const q = o.db.query
+    o.db.query = (sql, p) =>
+      /from auth\.users/.test(sql) ? Promise.resolve({ rows: [{ j: { id: 'u1', email: 'a@example.test' } }] }) : q(sql, p)
+    const n = fakeNew()
+    await copyAccounts(o.db, n.db, { write: true })
+    const [u] = inserts(n.calls)
+    expect(u.sql).toContain('("id", "email")')
+    expect(u.sql).not.toContain('confirmed_at_plain')
+  })
+
+  it('passes the old row through as Postgres-serialised json (microseconds intact)', async () => {
+    const n = fakeNew()
+    await copyAccounts(fakeOld().db, n.db, { write: true })
+    const [u] = inserts(n.calls)
+    expect(JSON.parse(String(u.params?.[0])).created_at).toBe('2026-01-01T00:00:00.123456+00:00')
   })
 })
