@@ -176,18 +176,18 @@ export function useArchive(): UseQueryResult<ArchiveSet[]> {
 
 // ── Mutation plumbing ───────────────────────────────────────────────────────
 
-type PgError = { message: string; code?: string }
+export type PgError = { message: string; code?: string }
 type Fns = Database['public']['Functions']
 
-function fail(err: PgError, storyDup = false): false {
+export function fail(err: PgError, storyDup = false): false {
   toast.error(storyDup && err.code === '23505' ? 'รหัสนี้มีอยู่แล้ว' : err.message)
   return false
 }
 
 const LEAD_ONLY = 'เฉพาะหัวหน้าทีม'
-const NO_RIGHTS = 'ไม่มีสิทธิ์'
+export const NO_RIGHTS = 'ไม่มีสิทธิ์'
 
-async function inv(...keys: string[]): Promise<void> {
+export async function inv(...keys: string[]): Promise<void> {
   await Promise.all(keys.map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
 }
 
@@ -250,7 +250,7 @@ export const seasonCheck = (storyId: string) => rpcDone('season_check', { p_stor
 
 // ── Lead writes (direct table) ──────────────────────────────────────────────
 
-function storyColumns(p: Partial<StoryInput>): Record<string, unknown> {
+export function storyColumns(p: Partial<StoryInput>): Record<string, unknown> {
   const m: [keyof StoryInput, string][] = [
     ['teamId', 'team_id'], ['personId', 'person_id'], ['code', 'code'], ['name', 'name'], ['origName', 'orig_name'],
     ['days', 'days'], ['monthDates', 'month_dates'], ['monthDatesSince', 'month_dates_since'], ['link', 'link'],
