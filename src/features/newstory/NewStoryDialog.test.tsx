@@ -8,7 +8,8 @@ const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }))
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: meOf({ role: 'lead', isAdmin: true }) }) }))
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => ({ prefs: { viewTeamId: 't1' } }) }))
-vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1, { ...team1, id: 't2', name: 'ทีม2' }] }) }))
+const teamsState = vi.hoisted(() => ({ data: [] as unknown[] }))
+vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => teamsState }))
 const api = vi.hoisted(() => ({
   createNewStory: vi.fn(() => Promise.resolve('n1' as string | null)),
   updateNewStory: vi.fn(() => Promise.resolve(true)),
@@ -20,6 +21,7 @@ vi.mock('./api', () => ({ ...api, useSchedule: () => ({ data: sched.data }) }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  teamsState.data = [team1, { ...team1, id: 't2', name: 'ทีม2' }]
   sched.data = [{ id: 's1', chainId: 'chain-s1' }]
 })
 
@@ -27,6 +29,32 @@ const open = (props: Partial<React.ComponentProps<typeof NewStoryDialog>> = {}) 
   render(<NewStoryDialog card={null} onClose={vi.fn()} {...props} />)
 
 describe('NewStoryDialog', () => {
+  test('no day picked saves as ไม่ระบุวัน (the table requires at least one day)', async () => {
+    open()
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createNewStory).toHaveBeenCalledWith(expect.objectContaining({ days: ['ไม่ระบุวัน'] }))
+  })
+
+  test('teams that arrive after mount supply the default team (never an empty team_id)', async () => {
+    teamsState.data = []
+    const { rerender } = open()
+    teamsState.data = [team1]
+    rerender(<NewStoryDialog card={null} onClose={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createNewStory).toHaveBeenCalledWith(expect.objectContaining({ teamId: 't1' }))
+  })
+
+  test('with no writable team the save is refused instead of sending an empty team_id', async () => {
+    teamsState.data = []
+    open()
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createNewStory).not.toHaveBeenCalled()
+    expect(toastError).toHaveBeenCalledWith('ยังไม่มีทีมที่เพิ่มเรื่องได้')
+  })
+
   test('empty code toasts and does not save', async () => {
     open()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
@@ -39,7 +67,7 @@ describe('NewStoryDialog', () => {
     open({ onClose })
     await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), ' 18-29 ')
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
-    expect(api.createNewStory).toHaveBeenCalledWith({ teamId: 't1', code: '18-29', link: '', gdrive: '', days: [], monthDates: [] })
+    expect(api.createNewStory).toHaveBeenCalledWith({ teamId: 't1', code: '18-29', link: '', gdrive: '', days: ['ไม่ระบุวัน'], monthDates: [] })
     expect(onClose).toHaveBeenCalled()
   })
 

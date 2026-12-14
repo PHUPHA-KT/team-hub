@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import type { Team } from '@/features/admin/teams/api'
 import { useNewStories, useSchedule } from '@/features/newstory/api'
 import type { NewStory } from '@/features/newstory/types'
-import { group, historyStatus, progress } from '@/lib/newstory/progress'
+import { group, historyStatus, isFinished, progress } from '@/lib/newstory/progress'
 import { SCHEDULE_STATUS, shortDate } from '@/lib/newstory/schedule'
 
 const matches = (code: string, needle: string) => code.toLowerCase().includes(needle)
@@ -10,8 +10,9 @@ const matches = (code: string, needle: string) => code.toLowerCase().includes(ne
 function newStatus(c: NewStory, team: Team | undefined): string {
   if (c.deletedAt) return 'ลบแล้ว'
   if (historyStatus(c) === 'done') return 'เสร็จแล้ว'
-  if (c.promotedStoryId) return 'อยู่ในงานประจำแล้ว'
   const ids = team?.members.map((m) => m.personId) ?? []
+  if (isFinished(c, ids)) return 'เสร็จแล้ว'
+  if (c.promotedStoryId) return 'อยู่ในงานประจำแล้ว'
   const g = group(progress(ids, new Set(Object.keys(c.ticks))))
   return g === 'done' ? 'เสร็จแล้ว' : g === 'progress' ? 'กำลังทำ' : 'ยังไม่เริ่ม'
 }

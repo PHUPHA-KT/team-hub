@@ -42,3 +42,16 @@ export function historyStatus(card: {
   if (card.deletedAt) return 'removed'
   return 'active'
 }
+
+/**
+ * A promoted card is finished once every current member has ticked, even if the server's done_at has not
+ * been recomputed yet (it only moves on a tick, so a member leaving would otherwise strand the card).
+ * Unpromoted cards stay in their normal group. A 0-member team is never finished.
+ */
+export function isFinished(
+  card: { doneAt: string | null; promotedStoryId: string | null; ticks: Record<string, string> },
+  memberIds: string[],
+): boolean {
+  if (card.promotedStoryId === null) return false
+  return !!card.doneAt || group(progress(memberIds, new Set(Object.keys(card.ticks)))) === 'done'
+}

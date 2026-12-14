@@ -48,7 +48,9 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
 
   const writable = teams.filter((t) => me && isLeadOf(me, t.id))
   const seed = card ?? initial
-  const [teamId, setTeamId] = useState(seed?.teamId ?? writable.find((t) => t.id === prefs.viewTeamId)?.id ?? writable[0]?.id ?? '')
+  // null = not picked yet: the default follows the teams as they load, so it is never '' once a team exists.
+  const [teamPick, setTeamPick] = useState<string | null>(null)
+  const teamId = teamPick ?? seed?.teamId ?? writable.find((t) => t.id === prefs.viewTeamId)?.id ?? writable[0]?.id ?? ''
   const [code, setCode] = useState(seed?.code ?? '')
   const [link, setLink] = useState(seed?.link ?? '')
   const [gdrive, setGdrive] = useState(seed?.gdrive ?? '')
@@ -59,12 +61,14 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
   async function save() {
     const trimmed = code.trim()
     if (!trimmed) return void toast.error('กรุณาใส่รหัสหรือชื่อเรื่อง')
+    if (!teamId) return void toast.error('ยังไม่มีทีมที่เพิ่มเรื่องได้')
     const byDate = days.includes(MONTH_DAY)
     const monthDates = byDate ? parseMonthDates(dates) : []
     if (byDate && monthDates.length === 0) return void toast.error('ใส่วันที่ของเดือน เช่น 8, 18, 28')
+    const picked = DAY_ORDER.filter((d) => days.includes(d))
     const input: NewStoryInput = {
       teamId, code: trimmed, link: link.trim(), gdrive: gdrive.trim(), monthDates,
-      days: DAY_ORDER.filter((d) => days.includes(d)),
+      days: picked.length > 0 ? picked : ['ไม่ระบุวัน'],
     }
     setBusy(true)
     try {
@@ -89,7 +93,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
 
   return (
     <>
-      <Dialog open={!checking} onOpenChange={(o) => !o && onClose()}>
+      <Dialog open={!checking} onOpenChange={(o) => !o && !checking && onClose()}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
             <DialogHeader>
@@ -97,7 +101,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
             </DialogHeader>
             {!card && writable.length > 1 && (
               <Field id="nd-team" label="ทีม">
-                <select id="nd-team" className={selectCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                <select id="nd-team" className={selectCls} value={teamId} onChange={(e) => setTeamPick(e.target.value)}>
                   {writable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               </Field>

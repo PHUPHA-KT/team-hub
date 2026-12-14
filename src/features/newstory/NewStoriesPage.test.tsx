@@ -17,7 +17,8 @@ const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 const prefsState = { prefs: { theme: 'dark', viewTeamId: 't1' as string | null, autoToday: false }, isLoaded: true, setPrefs: vi.fn() }
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => prefsState }))
-vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1] }) }))
+const teamsState = vi.hoisted(() => ({ data: [] as unknown[] }))
+vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => teamsState }))
 
 vi.mock('./SplitDialog', () => ({
   SplitDialog: ({ card, onClose }: { card: { code: string }; onClose: () => void }) => (
@@ -47,6 +48,7 @@ const C = card({ id: 'c3', code: '18-25', ticks: { p1: 'x', p2: 'x', p3: 'x' }, 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  teamsState.data = [team1]
   state.cards = [A, B, C]
   state.schedule = []
   meState.data = meOf({ role: 'lead' })
@@ -155,10 +157,30 @@ describe('NewStoriesPage', () => {
     expect(screen.queryByText('18-32')).not.toBeInTheDocument()
   })
 
+  test('a promoted card whose only unticked member left disappears without waiting for done_at', () => {
+    state.cards = [card({ id: 'c7', code: '18-33', promotedStoryId: 's1', promotedCode: '7-18-33', ticks: { p1: 'x', p2: 'x' } })]
+    teamsState.data = [team1]
+    const { unmount } = render(<UndoProvider><ConfirmProvider><NewStoriesPage /></ConfirmProvider></UndoProvider>)
+    expect(screen.getByText('18-33')).toBeInTheDocument()
+    unmount()
+    teamsState.data = [{ ...team1, members: team1.members.filter((m) => m.personId !== 'p3') }]
+    setup()
+    expect(screen.queryByText('18-33')).not.toBeInTheDocument()
+    // Not parked in the collapsed done group either: the card left the active list entirely.
+    expect(screen.queryByRole('heading', { name: /เสร็จแล้ว/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/ยังไม่มีเรื่องเปิดใหม่/)).toBeInTheDocument()
+  })
+
+  test('a card with an unknown day still renders', () => {
+    state.cards = [card({ id: 'c8', code: '18-34', days: ['วันพุธ' as never] })]
+    setup()
+    expect(cardEl('18-34')).toBeInTheDocument()
+  })
+
   test('delete asks for confirmation then soft deletes', async () => {
     setup()
     await userEvent.click(within(cardEl('18-27')).getByRole('button', { name: 'ลบ' }))
-    expect(await screen.findByText('ลบเรื่องนี้? (ย้ายไปถังขยะ กู้คืนได้)')).toBeInTheDocument()
+    expect(await screen.findByText('ลบเรื่องนี้? ยังดูได้ในประวัติ แต่กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
     expect(api.deleteNewStory).toHaveBeenCalledWith('c1')
   })

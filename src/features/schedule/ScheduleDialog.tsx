@@ -42,9 +42,9 @@ export function ScheduleDialog({ entry, initialCode, onClose }: ScheduleDialogPr
   const { check, dialog, open: checking } = useCodeCheck()
 
   const writable = teams.filter((t) => me && canWriteSchedule(me, t.id))
-  const [teamId, setTeamId] = useState(
-    entry ? entry.teamId ?? '' : writable.find((t) => t.id === prefs.viewTeamId)?.id ?? writable[0]?.id ?? '',
-  )
+  // null = not picked yet: the default follows the teams as they load. An explicit '— ไม่ระบุทีม —' is ''.
+  const [teamPick, setTeamPick] = useState<string | null>(null)
+  const teamId = teamPick ?? (entry ? entry.teamId ?? '' : writable.find((t) => t.id === prefs.viewTeamId)?.id ?? writable[0]?.id ?? '')
   const [code, setCode] = useState(entry?.code ?? initialCode ?? '')
   const [firstDate, setFirstDate] = useState(entry?.firstDate ?? '')
   const [openDate, setOpenDate] = useState(entry?.openDate ?? '')
@@ -98,7 +98,7 @@ export function ScheduleDialog({ entry, initialCode, onClose }: ScheduleDialogPr
               <DialogTitle>{entry ? 'แก้ไขกำหนดการ' : 'เพิ่มกำหนดการเปิดเรื่อง'}</DialogTitle>
             </DialogHeader>
             <Field id="sc-team" label="ทีม">
-              <select id="sc-team" className={selectCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+              <select id="sc-team" className={selectCls} value={teamId} onChange={(e) => setTeamPick(e.target.value)}>
                 {me && canWriteSchedule(me, null) && <option value="">— ไม่ระบุทีม —</option>}
                 {writable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>

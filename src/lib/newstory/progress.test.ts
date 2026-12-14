@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { agoLabel, group, historyStatus, progress } from '@/lib/newstory/progress'
+import { agoLabel, group, historyStatus, isFinished, progress } from '@/lib/newstory/progress'
 
 describe('progress / group', () => {
   test('0-member team is not done', () => {
@@ -45,5 +45,24 @@ describe('historyStatus', () => {
     expect(historyStatus(c({ deletedAt: '2027-01-01T00:00:00Z' }))).toBe('removed')
     expect(historyStatus(c({}))).toBe('active')
     expect(historyStatus({ doneAt: null, deletedAt: null, promotedStoryId: 'x' })).toBe('active')
+  })
+})
+
+describe('isFinished', () => {
+  const c = (o: Partial<{ doneAt: string | null; promotedStoryId: string | null; ticks: Record<string, string> }>) => ({
+    doneAt: null, promotedStoryId: null, ticks: {}, ...o,
+  })
+  test('a promoted card is finished once every current member has ticked, even without done_at', () => {
+    expect(isFinished(c({ promotedStoryId: 's1', ticks: { a: 'x' } }), ['a'])).toBe(true)
+    expect(isFinished(c({ promotedStoryId: 's1', ticks: { a: 'x' } }), ['a', 'b'])).toBe(false)
+  })
+  test('a promoted card with done_at is finished', () => {
+    expect(isFinished(c({ promotedStoryId: 's1', doneAt: '2027-01-01T00:00:00Z', ticks: { a: 'x' } }), ['a', 'b'])).toBe(true)
+  })
+  test('an unpromoted card is never finished here', () => {
+    expect(isFinished(c({ ticks: { a: 'x' }, doneAt: '2027-01-01T00:00:00Z' }), ['a'])).toBe(false)
+  })
+  test('a 0-member team is not finished', () => {
+    expect(isFinished(c({ promotedStoryId: 's1' }), [])).toBe(false)
   })
 })

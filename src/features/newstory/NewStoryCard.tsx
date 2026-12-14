@@ -42,8 +42,10 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
   const promoted = card.promotedStoryId !== null
   const missing = p.missing.map((id) => nameOf(id)).join(', ')
   const ago = agoLabel(card.createdAt, now)
-  const daysPill = card.days.length > 0 && (
-    <span className="rounded-full px-2 py-0.5 text-xs" style={{ background: DAY_PILL[card.days[0]!].bg, color: DAY_PILL[card.days[0]!].fg }}>
+  // An unknown day name (bad data) falls back to the neutral pill rather than crashing the card.
+  const pill = card.days.length > 0 ? (DAY_PILL[card.days[0]!] ?? DAY_PILL['ไม่ระบุวัน']) : null
+  const daysPill = pill && (
+    <span className="rounded-full px-2 py-0.5 text-xs" style={{ background: pill.bg, color: pill.fg }}>
       {card.days.includes('ตามวันที่') ? `วันที่ ${card.monthDates.join('·')}` : card.days.join(' · ')}
     </span>
   )

@@ -7,7 +7,7 @@ import { usePrefs } from '@/features/shell/usePrefs'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
 import { useUndo } from '@/features/work/undo'
 import { isLeadOf } from '@/lib/permissions'
-import { group, progress } from '@/lib/newstory/progress'
+import { group, isFinished, progress } from '@/lib/newstory/progress'
 import { cn } from '@/lib/utils'
 import { StoryDialog } from '@/features/work/components/StoryDialog'
 import { deleteNewStory, setTick, useNewStories, useSchedule } from './api'
@@ -59,7 +59,7 @@ function NewStoriesView({ me }: { me: Me }) {
   const myId = me.person?.id
 
   // Cards promoted and fully ticked are finished: they live on in history only.
-  const active = scoped.filter((c) => c.deletedAt === null && !(c.promotedStoryId && c.doneAt))
+  const active = scoped.filter((c) => c.deletedAt === null && !isFinished(c, membersOf(c).map((m) => m.personId)))
   const needle = search.trim().toLowerCase()
   const visible = active
     .filter((c) => !needle || c.code.toLowerCase().includes(needle))
@@ -93,7 +93,7 @@ function NewStoriesView({ me }: { me: Me }) {
   }
 
   async function remove(c: NewStory) {
-    if (await confirm({ title: 'ลบเรื่อง', message: 'ลบเรื่องนี้? (ย้ายไปถังขยะ กู้คืนได้)' })) await deleteNewStory(c.id)
+    if (await confirm({ title: 'ลบเรื่อง', message: 'ลบเรื่องนี้? ยังดูได้ในประวัติ แต่กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)' })) await deleteNewStory(c.id)
   }
 
   const renderCard = (c: NewStory) => (
