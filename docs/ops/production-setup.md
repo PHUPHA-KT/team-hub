@@ -58,7 +58,7 @@ npx supabase link --project-ref ksidfxawxogrrjlcdgcs
 ## ขั้นที่ 3: Dry run
 
 ```bash
-npx supabase db push --dry-run
+npx supabase db push --remote --dry-run
 ```
 
 รายการต้องมี **เฉพาะ 3 ไฟล์นี้** และไม่มีอย่างอื่น:
@@ -72,7 +72,7 @@ npx supabase db push --dry-run
 ## ขั้นที่ 4: Push migrations
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 ## ขั้นที่ 5: ตั้งตัวเองเป็น admin
