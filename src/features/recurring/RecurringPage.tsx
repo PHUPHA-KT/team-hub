@@ -17,6 +17,7 @@ import { StoryOverlays, useStoryActions, type Overlay } from './StoryOverlays'
 import { RecurringFilters, filterToggleLabel, type FilterMember } from './RecurringFilters'
 import { MissedStrip } from './MissedStrip'
 import { SeasonStrip } from './SeasonStrip'
+import { DayLinksBar } from './DayLinksBar'
 import { StatsBar } from './StatsBar'
 import { WorkloadCards } from './WorkloadCards'
 
@@ -180,6 +181,8 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
         </div>
         {canAdd && <Button onClick={onAddStory ?? (() => setOverlay({ kind: 'add' }))}>+ เพิ่มเรื่อง</Button>}
       </div>
+
+      <DayLinksBar me={me} />
 
       <StatsBar stories={stories} statuses={statuses} onShowPending={showPending} />
 

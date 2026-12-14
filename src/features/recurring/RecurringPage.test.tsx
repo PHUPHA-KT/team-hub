@@ -44,6 +44,8 @@ const pauseStory = vi.fn(() => Promise.resolve(true))
 vi.mock('@/features/work/api', () => ({
   useStories: () => ({ data: storyState.stories }),
   useStatuses: () => ({ data: storyState.statuses }),
+  useDayLinks: () => ({ data: [] }),
+  useArchive: () => ({ data: [] }),
   setStatus: (...a: unknown[]) => setStatus(...(a as [])),
   setStoryLinks: (...a: unknown[]) => setStoryLinks(...(a as [])),
   dropStory: (...a: unknown[]) => dropStory(...(a as [])),
