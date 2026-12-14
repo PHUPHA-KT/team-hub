@@ -252,7 +252,7 @@ function CalendarView({ me }: { me: Me }) {
 
       {(tray.length > 0 || newTray.length > 0) && (
         <section className="grid gap-2 rounded-lg border border-dashed border-border p-3">
-          <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่{tray.length > 0 && ' · ❔ ยังไม่ระบุคนทำ'} <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</span></p>
+          <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่{tray.length > 0 && ' · ❔ ยังไม่ระบุคนทำ'} <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกงานประจำเพื่อแก้</span></p>
           <div className="flex flex-wrap gap-1">
             {newTray.map(renderNewChip)}
             {tray.map((s) => renderChip(s, itemDays(s)[0]!, '❔ '))}

@@ -58,7 +58,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import {
-  addBacklog, createStory, deleteArchive, deleteDayLink, moveDayLink, reassignStory, setStatus, setStoryLinks, updateDayLink,
+  addBacklog, createStory, deleteArchive, deleteDayLink, deleteStory, moveDayLink, reassignStory, setStatus, setStoryLinks, updateDayLink, updateStory,
   useStatuses, type StoryInput,
 } from './api'
 import { weekStart, workDay } from '@/lib/work/time'
@@ -109,6 +109,16 @@ describe('work api', () => {
 
   test('createStory returns the new id', async () => {
     expect(await createStory(input)).toBe('s1')
+  })
+
+  test('creating, updating and deleting a story also refreshes new stories and the schedule (shared code claims)', async () => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    for (const run of [() => createStory(input), () => updateStory('s1', { code: '18-2' }), () => deleteStory('s1')]) {
+      spy.mockClear()
+      await run()
+      const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: string[] }).queryKey[0])
+      expect(keys).toEqual(expect.arrayContaining(['stories', 'newStories', 'schedule']))
+    }
   })
 
   test('moveDayLink between sort 1 and 2 sends 1.5', async () => {

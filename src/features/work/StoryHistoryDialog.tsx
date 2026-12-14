@@ -24,7 +24,7 @@ const FIELD_LABEL: Record<string, string> = {
   code: 'รหัส', name: 'ชื่อ', orig_name: 'ชื่อต้นฉบับ', person_id: 'คนทำ', team_id: 'ทีม', days: 'วัน', month_dates: 'วันที่ของเดือน',
   link: 'link', gdrive: 'drive', last_ep: 'ตอนล่าสุด', coins_per_ep: 'เหรียญต่อตอน',
 }
-const SKIP = new Set(['updated_at', 'created_at', 'month_dates_since'])
+const SKIP = new Set(['updated_at', 'created_at', 'month_dates_since', 'code_keys', 'chain_id'])
 
 const show = (v: unknown): string => (v === null || v === undefined || v === '' ? '—' : Array.isArray(v) ? v.join(', ') : String(v))
 /** Update diffs are `{field: [old, new]}`; insert/delete diffs are the plain row. */

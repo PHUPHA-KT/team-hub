@@ -184,6 +184,9 @@ export function fail(err: PgError, storyDup = false): false {
   return false
 }
 
+// Story codes share one claim namespace with new stories and the schedule (next_serials, code checks), so those refresh too.
+const STORY_WRITE_KEYS = ['stories', 'newStories', 'schedule'] as const
+
 const LEAD_ONLY = 'เฉพาะหัวหน้าทีม'
 export const NO_RIGHTS = 'ไม่มีสิทธิ์'
 
@@ -266,7 +269,7 @@ async function updateStories(id: string, patch: Record<string, unknown>): Promis
   const { data, error } = await supabase.from('stories').update(patch as never).eq('id', id).select('id')
   if (error) return fail(error, true)
   if (!data || data.length === 0) return fail({ message: LEAD_ONLY })
-  await inv('stories')
+  await inv(...STORY_WRITE_KEYS)
   return true
 }
 
@@ -276,7 +279,7 @@ export async function createStory(input: StoryInput): Promise<string | null> {
     fail(error, true)
     return null
   }
-  await inv('stories')
+  await inv(...STORY_WRITE_KEYS)
   return (data as { id: string }).id
 }
 

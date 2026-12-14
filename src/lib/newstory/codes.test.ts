@@ -16,6 +16,17 @@ describe('codeKeys (mirrors public.code_keys)', () => {
   test('118-2 is not series 18', () => expect(codeKeys('118-2')).toEqual(['c:118-2']))
   test('Thai digits are not series numbers', () => expect(codeKeys('18-๑๒')).toEqual(['c:18-๑๒']))
   test('all zeros becomes 0', () => expect(codeKeys('18-000')).toEqual(['s:18-0']))
+  test('only spaces are trimmed, like SQL btrim: a newline is a real character', () => {
+    expect(codeKeys('\n')).toEqual(['c:\n'])
+    expect(codeKeys('  \n ')).toEqual(['c:\n'])
+  })
+  test('keys sort as text (collate C): 18-10 before 18-9', () => expect(codeKeys('18-9-18-10')).toEqual(['s:18-10', 's:18-9']))
+  test('the 11- anchor needs a start or a dash before it', () => {
+    expect(codeKeys('11-5')).toEqual(['s:11-5'])
+    expect(codeKeys('3-11-05')).toEqual(['s:11-5'])
+    expect(codeKeys('x11-5')).toEqual(['c:x11-5'])
+    expect(codeKeys('111-5')).toEqual(['c:111-5'])
+  })
   test('duplicates collapse', () => expect(codeKeys('18-5-18-05')).toEqual(['s:18-5']))
 })
 

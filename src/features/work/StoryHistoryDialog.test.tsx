@@ -35,6 +35,7 @@ describe('summarizeAudit', () => {
     expect(summarizeAudit({ table_name: 'backlog_episodes', action: 'update', row_id: 'e', diff: { done_at: [null, '2026-12-14T00:00:00Z'] } })).toBe('ทำตอนค้างแล้ว')
     expect(summarizeAudit({ table_name: 'stories', action: 'update', row_id: 's', diff: { link: ['a', 'b'] } })).toBe('link: a → b')
     expect(summarizeAudit({ table_name: 'stories', action: 'update', row_id: 's', diff: { person_id: ['a', 'zz'] } }, { a: 'สมชาย' })).toBe('คนทำ: สมชาย → —')
+    expect(summarizeAudit({ table_name: 'stories', action: 'update', row_id: 's', diff: { code_keys: [['s:18-1'], ['s:18-2']], chain_id: ['a', 'b'], link: ['a', 'b'] } })).toBe('link: a → b')
     expect(summarizeAudit({ table_name: 'stories', action: 'update', row_id: 's', diff: { dropped: [null, 'lc'] } })).toBe('ดรอป: LC (ถูกลิขสิทธิ์)')
   })
 })

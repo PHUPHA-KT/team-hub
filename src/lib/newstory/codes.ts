@@ -1,7 +1,8 @@
 // Mirrors public.code_keys in supabase/migrations/20261216000100_newstory_schema.sql. Keep in sync.
 export const CODE_SERIES = ['18', '11'] as const
 
-const norm = (code: string) => code.trim().toLowerCase()
+// Space-only trim, like SQL btrim (JS trim() would also strip newlines and tabs).
+const norm = (code: string) => code.replace(/^ +| +$/g, '').toLowerCase()
 // ASCII digits only, like the SQL [0-9]; JS \d is already ASCII-only without the u flag's Unicode classes.
 const seriesRe = (series: string) => new RegExp(`(?:^|-)${series}-([0-9]+)(?![0-9])`, 'g')
 const stripZeros = (n: string) => n.replace(/^0+/, '') || '0'
