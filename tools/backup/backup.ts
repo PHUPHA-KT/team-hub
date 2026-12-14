@@ -40,6 +40,9 @@ export async function runBackup(env: BackupEnv, io: BackupIo): Promise<number> {
     const { error: loginError } = await client.auth.signInWithPassword({ email: BACKUP_EMAIL!, password: BACKUP_PASSWORD! })
     if (loginError) throw new Error(`login failed: ${loginError.message}`)
 
+    const { data: isBackup, error: flagError } = await client.rpc('is_backup')
+    if (flagError || isBackup !== true) throw new Error('บัญชีนี้ยังไม่ได้ตั้งเป็น backup (หลังบ้าน › บัญชี)')
+
     const dump = await dumpAll(client)
     const counts = Object.fromEntries(Object.entries(dump.tables).map(([t, rows]) => [t, rows.length]))
     // coin_platforms is seeded, so 0 rows means RLS hid everything (account not flagged backup)

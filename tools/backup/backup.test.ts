@@ -11,7 +11,7 @@ const ENV = {
   BACKUP_REPO_DIR: '/repo',
 }
 
-function setup(opts: { empty?: boolean; loginError?: boolean; failTable?: string; now?: string } = {}) {
+function setup(opts: { notBackup?: boolean; empty?: boolean; loginError?: boolean; failTable?: string; now?: string } = {}) {
   const files: Record<string, string> = { '/repo/team-hub/latest.json': 'OLD' }
   const writes: string[] = []
   const rpcs: { fn: string; args: unknown }[] = []
@@ -34,7 +34,10 @@ function setup(opts: { empty?: boolean; loginError?: boolean; failTable?: string
       }
       return q
     },
-    rpc: (fn: string, args: unknown) => (rpcs.push({ fn, args }), Promise.resolve({ data: null, error: null })),
+    rpc: (fn: string, args: unknown) => (
+      rpcs.push({ fn, args }),
+      Promise.resolve({ data: fn === 'is_backup' ? !opts.notBackup : null, error: null })
+    ),
   } as unknown as SupabaseClient
   const io: BackupIo = {
     connect: () => client,
@@ -54,9 +57,8 @@ describe('runBackup', () => {
     const latest = JSON.parse(t.files['/repo/team-hub/latest.json']!)
     expect(Object.keys(latest.tables)).toHaveLength(BACKUP_TABLES.length)
     expect(t.files['/repo/team-hub/history/2026/2026-12-03.json']).toBe(t.files['/repo/team-hub/latest.json'])
-    expect(t.rpcs).toHaveLength(1)
-    expect(t.rpcs[0]!.fn).toBe('record_backup')
-    expect((t.rpcs[0]!.args as { p_counts: Record<string, number> }).p_counts.stories).toBe(2)
+    expect(t.rpcs.map((r) => r.fn)).toEqual(['is_backup', 'record_backup'])
+    expect((t.rpcs[1]!.args as { p_counts: Record<string, number> }).p_counts.stories).toBe(2)
     expect(t.out.join('\n')).toMatch(/^OK /)
     expect(t.out.join('\n')).not.toContain('pw')
   })
@@ -71,7 +73,7 @@ describe('runBackup', () => {
     const t = setup({ loginError: true })
     expect(await runBackup(ENV, t.io)).toBe(1)
     expect(t.writes).toHaveLength(0)
-    expect(t.rpcs).toHaveLength(0)
+    expect(t.rpcs.filter((r) => r.fn === 'record_backup')).toHaveLength(0)
     expect(t.out.join('\n')).toMatch(/^FAIL /)
   })
 
@@ -80,16 +82,25 @@ describe('runBackup', () => {
     expect(await runBackup(ENV, t.io)).toBe(1)
     expect(t.files['/repo/team-hub/latest.json']).toBe('OLD')
     expect(t.writes).toHaveLength(0)
-    expect(t.rpcs).toHaveLength(0)
+    expect(t.rpcs.filter((r) => r.fn === 'record_backup')).toHaveLength(0)
   })
 
   it('empty dump (RLS hides everything): exit 1, nothing written, no rpc', async () => {
     const t = setup({ empty: true })
     expect(await runBackup(ENV, t.io)).toBe(1)
     expect(t.writes).toHaveLength(0)
-    expect(t.rpcs).toHaveLength(0)
+    expect(t.rpcs.filter((r) => r.fn === 'record_backup')).toHaveLength(0)
     expect(t.files['/repo/team-hub/latest.json']).toBe('OLD')
     expect(t.out.join('\n')).toContain('FAIL backup อ่านข้อมูลไม่ได้')
+  })
+
+  it('account not flagged backup: exit 1, nothing written, no record_backup', async () => {
+    const t = setup({ notBackup: true })
+    expect(await runBackup(ENV, t.io)).toBe(1)
+    expect(t.writes).toHaveLength(0)
+    expect(t.rpcs.map((r) => r.fn)).toEqual(['is_backup'])
+    expect(t.files['/repo/team-hub/latest.json']).toBe('OLD')
+    expect(t.out.join('\n')).toContain('FAIL บัญชีนี้ยังไม่ได้ตั้งเป็น backup')
   })
 
   it('missing env: exit 1', async () => {
