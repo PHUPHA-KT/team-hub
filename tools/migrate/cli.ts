@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { copyAccounts, type Queryable } from './accounts'
 import { fetchLegacy } from './legacy'
 import { ask } from './prompt'
 import { parseSource } from './source'
@@ -15,6 +16,9 @@ export type CliIo = {
   connect(url: string, anonKey: string): SupabaseClient
   now(): Date
   env?: Record<string, string | undefined>
+  /** The real process environment (never merged with tools/migrate/.env); DB URLs are read from here only. */
+  processEnv?: Record<string, string | undefined>
+  connectDb?(url: string): Promise<Queryable & { end?(): Promise<void> }>
 }
 
 const DATA_DIR = 'tools/migrate/.data'
@@ -48,6 +52,45 @@ async function plan(io: CliIo, file: string): Promise<{ payload: ReturnType<type
   await io.writeFile(REPORT_FILE, text)
   io.print(text)
   return { payload, text }
+}
+
+async function accounts(io: CliIo, write: boolean): Promise<number> {
+  const oldUrl = io.processEnv?.OLD_DB_URL
+  const newUrl = io.processEnv?.NEW_DB_URL
+  if (!oldUrl || !newUrl || !io.connectDb) {
+    io.print('ไม่พบ OLD_DB_URL / NEW_DB_URL (ตั้งในเทอร์มินัลของคุณเอง ไม่อ่านจากไฟล์)')
+    return 1
+  }
+  const oldDb = await io.connectDb(oldUrl)
+  try {
+    const newDb = await io.connectDb(newUrl)
+    try {
+      const plan = await copyAccounts(oldDb, newDb, { write: false })
+      io.print(
+        [
+          `บัญชีที่จะคัดลอก (${plan.toCopy.length}):`,
+          ...plan.toCopy.map((e) => `- ${e}`),
+          `ข้าม เพราะมีในเว็บใหม่แล้ว (${plan.skippedExisting.length}):`,
+          ...plan.skippedExisting.map((e) => `- ${e}`),
+        ].join('\n'),
+      )
+      if (!write) {
+        io.print('ยังไม่ได้คัดลอก (เพิ่ม --write เพื่อคัดลอกจริง)')
+        return 0
+      }
+      if ((await io.prompt('พิมพ์ yes เพื่อคัดลอกบัญชี: ')).trim() !== 'yes') {
+        io.print('ยกเลิก')
+        return 1
+      }
+      const res = await copyAccounts(oldDb, newDb, { write: true })
+      io.print(`คัดลอกแล้ว ${res.copied} บัญชี`)
+      return 0
+    } finally {
+      await newDb.end?.()
+    }
+  } finally {
+    await oldDb.end?.()
+  }
 }
 
 export async function runCli(argv: string[], io: CliIo): Promise<number> {
@@ -90,7 +133,8 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
       if (sugg.length) io.print(['บัญชีที่น่าจะเป็นคนเดียวกัน (ไปผูกเองในหลังบ้าน › บัญชี):', ...sugg.map((s) => `- ${s.personName} ↔ ${s.email}`)].join('\n'))
       return 0
     }
-    io.print('ใช้: migrate fetch | plan [file] | import [file] [--final]')
+    if (cmd === 'accounts') return await accounts(io, rest.includes('--write'))
+    io.print('ใช้: migrate fetch | plan [file] | import [file] [--final] | accounts [--write]')
     return 1
   } catch (e) {
     io.print(e instanceof Error ? e.message : String(e))
@@ -123,6 +167,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     connect: (url, key) => createClient(url, key, { auth: { persistSession: false } }),
     now: () => new Date(),
     env: await loadEnv(),
+    processEnv: process.env,
+    connectDb: async (url) => {
+      const { default: pg } = await import('pg')
+      const c = new pg.Client({ connectionString: url })
+      await c.connect()
+      return c
+    },
   }
   process.exitCode = await runCli(process.argv.slice(2), io)
 }

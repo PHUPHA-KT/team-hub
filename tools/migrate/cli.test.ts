@@ -107,3 +107,57 @@ describe('fetch', () => {
     expect(t.out.join('\n')).not.toContain('secret-pw')
   })
 })
+
+describe('accounts', () => {
+  type Call = { db: string; sql: string }
+  function dbSetup(answers: string[], env: Record<string, string | undefined> = { OLD_DB_URL: 'postgres://old.test/x', NEW_DB_URL: 'postgres://new.test/y' }) {
+    const t = setup(answers)
+    const calls: Call[] = []
+    t.io.processEnv = env
+    t.io.env = { ...t.io.env, OLD_DB_URL: 'from-file-old', NEW_DB_URL: 'from-file-new' }
+    t.io.connectDb = (url) => {
+      const db = url.includes('old') ? 'old' : 'new'
+      return Promise.resolve({
+        query: (sql: string) => {
+          calls.push({ db, sql })
+          if (db === 'old' && /from auth\.users/.test(sql)) return Promise.resolve({ rows: [{ id: 'u1', email: 'a@example.test' }] })
+          if (/information_schema/.test(sql)) return Promise.resolve({ rows: [{ column_name: 'id' }] })
+          return Promise.resolve({ rows: [] })
+        },
+      })
+    }
+    return { ...t, calls }
+  }
+  const wrote = (calls: Call[]) => calls.some((c) => c.db === 'new' && /^\s*insert/i.test(c.sql))
+
+  it('without --write lists emails and counts, writes nothing', async () => {
+    const t = dbSetup([])
+    expect(await runCli(['accounts'], t.io)).toBe(0)
+    expect(t.out.join('\n')).toContain('a@example.test')
+    expect(wrote(t.calls)).toBe(false)
+    expect(t.prompts).toEqual([])
+  })
+  it('--write with a non-yes answer -> exit 1, no insert', async () => {
+    const t = dbSetup(['no'])
+    expect(await runCli(['accounts', '--write'], t.io)).toBe(1)
+    expect(t.prompts[0].q).toContain('พิมพ์ yes เพื่อคัดลอกบัญชี')
+    expect(wrote(t.calls)).toBe(false)
+  })
+  it('--write with yes inserts', async () => {
+    const t = dbSetup(['yes'])
+    expect(await runCli(['accounts', '--write'], t.io)).toBe(0)
+    expect(wrote(t.calls)).toBe(true)
+  })
+  it('reads URLs from the process env only and never prints them', async () => {
+    const missing = dbSetup([], {})
+    expect(await runCli(['accounts'], missing.io)).toBe(1)
+    const t = dbSetup([])
+    await runCli(['accounts'], t.io)
+    expect(t.out.join('\n')).not.toContain('postgres://')
+  })
+  it('a failing DB -> exit 1', async () => {
+    const t = dbSetup(['yes'])
+    t.io.connectDb = () => Promise.reject(new Error('เชื่อมต่อไม่ได้'))
+    expect(await runCli(['accounts'], t.io)).toBe(1)
+  })
+})
