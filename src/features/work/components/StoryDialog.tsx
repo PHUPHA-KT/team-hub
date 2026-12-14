@@ -108,7 +108,7 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
         toast.success(
           promote.missing.length > 0
             ? `ย้ายเข้างานประจำแล้ว — การ์ดเรื่องเปิดใหม่รอ ${promote.missing.join(', ')} ติ๊ก แล้วหายเอง`
-            : 'ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมอยู่ในถังขยะ',
+            : 'ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมย้ายไปอยู่ในประวัติ',
         )
         onClose()
       } finally {

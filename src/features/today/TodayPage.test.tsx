@@ -155,6 +155,19 @@ describe('TodayPage', () => {
     expect(setTick).toHaveBeenCalledWith('n1', 'p1', true)
   })
 
+  test('a double click ticks once while the first call is in flight', async () => {
+    nsState.cards = [nc('n1', '18-30')]
+    let release: (v: boolean) => void = () => {}
+    setTick.mockImplementationOnce(() => new Promise<boolean>((r) => { release = r }))
+    const user = setup(baseMe)
+    const box = within(screen.getByTestId('new-stories')).getByRole('checkbox', { name: /18-30/ })
+    await user.click(box)
+    await user.click(box)
+    expect(setTick).toHaveBeenCalledTimes(1)
+    expect(box).toBeDisabled()
+    release(true)
+  })
+
   test('backup sees the cards but cannot tick', () => {
     nsState.cards = [nc('n1', '18-30')]
     setup({ ...baseMe, isBackup: true })

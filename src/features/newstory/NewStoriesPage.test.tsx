@@ -211,7 +211,7 @@ describe('NewStoriesPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'ดู' }))
       await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
       await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
-      expect(toast.success).toHaveBeenCalledWith('ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมอยู่ในถังขยะ')
+      expect(toast.success).toHaveBeenCalledWith('ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมย้ายไปอยู่ในประวัติ')
     })
 
     test('a code used outside the chain blocks the promote with the conflict dialog', async () => {

@@ -24,12 +24,14 @@ export function buildPromote(
   }
 
   const linked = schedule.find((e) => e.id === card.fromScheduleId)?.personId ?? null
-  const personId = at?.personId ?? (linked && teamOfPerson(linked) ? linked : '')
+  // A drop target outside every led team cannot be chosen in the dialog, so it is treated like no person.
+  const wanted = at?.personId ?? linked
+  const personId = wanted && teamOfPerson(wanted) ? wanted : ''
   const team = personId ? teamOfPerson(personId) : undefined
   const teamId = team?.id ?? card.teamId
 
   const { code, name } = splitCodeName(card.code)
-  const title = at
+  const title = at && personId
     ? `ย้ายเข้างานประจำ — ${nameOf(at.personId)} · ${at.dayLabel}`
     : `ย้ายเข้างานประจำ — เลือกวัน${personId ? ` (คนทำจากกำหนดการ: ${nameOf(personId)})` : 'และคนทำ'}`
 

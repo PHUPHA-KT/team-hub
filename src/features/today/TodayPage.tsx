@@ -65,6 +65,7 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
   const { data: statuses = {} } = useStatuses()
   const { data: newCards = [] } = useNewStories()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [pendingTicks, setPendingTicks] = useState<ReadonlySet<string>>(new Set())
   const [backlogStoryId, setBacklogStoryId] = useState<string | null>(null)
 
   const today = workDay()
@@ -87,6 +88,20 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
   // New-story cards of my teams that still wait for my tick (finished promoted cards are history).
   const myTeamIds = new Set(teams.filter((t) => t.members.some((m) => m.personId === personId)).map((t) => t.id))
   const unticked = newCards.filter((c) => c.deletedAt === null && !(c.promotedStoryId && c.doneAt) && myTeamIds.has(c.teamId) && !(personId in c.ticks))
+
+  async function tick(cardId: string) {
+    if (pendingTicks.has(cardId)) return
+    setPendingTicks((s) => new Set(s).add(cardId))
+    try {
+      await setTick(cardId, personId, true)
+    } finally {
+      setPendingTicks((s) => {
+        const n = new Set(s)
+        n.delete(cardId)
+        return n
+      })
+    }
+  }
 
   const backlogStory = backlogStoryId ? stories.find((s) => s.id === backlogStoryId) : undefined
 
@@ -132,7 +147,7 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
         ) : (
           unticked.map((c) => (
             <label key={c.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm">
-              <input type="checkbox" checked={false} disabled={me.isBackup} onChange={() => void setTick(c.id, personId, true)} />
+              <input type="checkbox" checked={false} disabled={me.isBackup || pendingTicks.has(c.id)} onChange={() => void tick(c.id)} />
               <span className="font-medium">{c.code}</span>
             </label>
           ))
