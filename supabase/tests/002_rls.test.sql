@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(31);
 
 -- Test helper, created inside this transaction so it is rolled back.
 -- Resets to the session role, looks up the user, then acts as them.
@@ -87,6 +87,13 @@ select lives_ok(
   $$update public.people set name = 'ใหม่จริง' where name = 'ใหม่'$$,
   'lead renames an unassigned person');
 
+select throws_ok(
+  $$update public.people set id = gen_random_uuid() where id = 'b0000000-0000-0000-0000-000000000005'$$,
+  'P0001', 'แก้ได้เฉพาะแอดมิน', 'lead cannot change a person id');
+
+with u as (update public.people set name = 'x' where id = 'b0000000-0000-0000-0000-000000000001' returning 1)
+select is(count(*)::int, 0, 'lead cannot rename an account-linked person in no team') from u;
+
 with u as (update public.people set name = 'เปลี่ยน' where id = 'b0000000-0000-0000-0000-000000000004' returning 1)
 select is(count(*)::int, 0, 'lead cannot edit a person in another team') from u;
 
@@ -111,6 +118,10 @@ with d as (delete from public.team_members
   where team_id = 'c0000000-0000-0000-0000-000000000001' and person_id = 'b0000000-0000-0000-0000-000000000005'
   returning 1)
 select is(count(*)::int, 1, 'lead removes a member from own team') from d;
+
+-- คนว่าง is now in no team and not linked to an account.
+with u as (update public.people set name = 'คนว่างใหม่' where id = 'b0000000-0000-0000-0000-000000000005' returning 1)
+select is(count(*)::int, 1, 'lead renames unlinked person in no team') from u;
 
 -- ── admin ─────────────────────────────────────────────────
 select act_as('admin@test.local');

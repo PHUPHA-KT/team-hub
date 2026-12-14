@@ -7,7 +7,8 @@
 
 -- ── Policy helpers (security definer: read membership without RLS) ──────────
 
--- Lead may edit a person who is in a live team they lead, or in no live team.
+-- Lead may edit a person who is in a live team they lead, or who is in no live team
+-- and not linked to an account.
 create function public.lead_can_edit_person(p_person uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_lead_anywhere() and (
@@ -16,10 +17,13 @@ language sql stable security definer set search_path = public as $$
       join public.teams t on t.id = tm.team_id and t.deleted_at is null
       where tm.person_id = p_person and public.is_lead_of(tm.team_id)
     )
-    or not exists (
-      select 1 from public.team_members tm
-      join public.teams t on t.id = tm.team_id and t.deleted_at is null
-      where tm.person_id = p_person
+    or (
+      exists (select 1 from public.people p where p.id = p_person and p.user_id is null)
+      and not exists (
+        select 1 from public.team_members tm
+        join public.teams t on t.id = tm.team_id and t.deleted_at is null
+        where tm.person_id = p_person
+      )
     )
   )
 $$;
@@ -140,7 +144,8 @@ begin
   if new.user_id is distinct from old.user_id then
     raise exception 'เฉพาะแอดมินที่ผูกบัญชีได้' using errcode = 'P0001';
   end if;
-  if new.deleted_at is distinct from old.deleted_at then
+  -- Non-admins may change only the name (this also rejects deleted_at, id, etc.).
+  if (to_jsonb(new) - 'name') is distinct from (to_jsonb(old) - 'name') then
     raise exception 'แก้ได้เฉพาะแอดมิน' using errcode = 'P0001';
   end if;
   return new;
