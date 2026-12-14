@@ -114,6 +114,44 @@ export function useSchedule(): UseQueryResult<ScheduleEntry[]> {
   })
 }
 
+const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
+
+/** Cards deleted in the last 30 days, newest deletion first. RLS decides which teams come back. */
+export function useDeletedNewStories(): UseQueryResult<NewStory[]> {
+  return useQuery({
+    queryKey: [...newStoryKeys.newStories, 'deleted'],
+    queryFn: async (): Promise<NewStory[]> => {
+      const { data, error } = await supabase
+        .from('new_stories')
+        .select(NEW_COLS)
+        .not('deleted_at', 'is', null)
+        .gte('deleted_at', trashSince())
+        .order('deleted_at', { ascending: false })
+      if (error) throw error
+      return ((data ?? []) as unknown as NewStoryRow[]).map(mapNewStory)
+    },
+  })
+}
+
+export type DeletedSchedule = ScheduleEntry & { deletedAt: string }
+
+/** Schedule entries deleted in the last 30 days, newest deletion first. */
+export function useDeletedSchedule(): UseQueryResult<DeletedSchedule[]> {
+  return useQuery({
+    queryKey: [...newStoryKeys.schedule, 'deleted'],
+    queryFn: async (): Promise<DeletedSchedule[]> => {
+      const { data, error } = await supabase
+        .from('schedule_entries')
+        .select(`${SCHEDULE_COLS}, deleted_at`)
+        .not('deleted_at', 'is', null)
+        .gte('deleted_at', trashSince())
+        .order('deleted_at', { ascending: false })
+      if (error) throw error
+      return ((data ?? []) as unknown as (ScheduleRow & { deleted_at: string })[]).map((r) => ({ ...mapSchedule(r), deletedAt: r.deleted_at }))
+    },
+  })
+}
+
 export function useSerials(): UseQueryResult<SerialInfo[]> {
   return useQuery({
     queryKey: newStoryKeys.serials,
@@ -218,6 +256,8 @@ const updateNew = (id: string, patch: Record<string, unknown>) =>
 export const updateNewStory = (id: string, patch: Partial<NewStoryInput>) => updateNew(id, newStoryColumns(patch))
 export const deleteNewStory = (id: string) => updateNew(id, { deleted_at: new Date().toISOString() })
 
+export const restoreNewStory = (id: string) => updateNew(id, { deleted_at: null })
+
 export const setTick = (id: string, personId: string, on: boolean) =>
   rpcDone('set_new_story_tick', { p_id: id, p_person: personId, p_on: on }, 'newStories')
 
@@ -252,6 +292,7 @@ const updateSched = (id: string, patch: Record<string, unknown>) =>
 
 export const updateSchedule = (id: string, patch: Partial<ScheduleInput>) => updateSched(id, scheduleColumns(patch))
 export const deleteSchedule = (id: string) => updateSched(id, { deleted_at: new Date().toISOString() })
+export const restoreSchedule = (id: string) => updateSched(id, { deleted_at: null })
 export const markSchedule = (id: string, status: ScheduleStatus) => rpcDone('schedule_mark', { p_id: id, p_status: status }, 'schedule')
 
 // ── Team note, code lookups ─────────────────────────────────────────────────

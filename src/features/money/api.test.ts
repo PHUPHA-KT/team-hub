@@ -16,7 +16,7 @@ const state = {
 function chain(op: string) {
   const c: Record<string, unknown> = {}
   const result = () => (op === 'select' ? state.read : state.write)
-  for (const m of ['eq', 'is', 'in', 'order', 'select', 'gte', 'lte', 'range'])
+  for (const m of ['eq', 'is', 'not', 'in', 'order', 'select', 'gte', 'lte', 'range'])
     c[m] = (...a: unknown[]) => {
       calls.push(`${m}(${a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(',')})`)
       return c
@@ -54,7 +54,8 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import {
   addCoinUse, createExpense, deleteCoinUse, deleteExpense, importIncome, recalcStoryCoins, restoreExpense, saveCoinPlatform,
-  selectAll, setIncome, setReimbursed, updateExpense, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses, useIncome,
+  selectAll, setIncome, setReimbursed, updateExpense, useCoinPlatforms, useCoinTotals, useCoinUsage, useDeletedCoinUse, useDeletedExpenses,
+  useExpenses, useIncome,
 } from './api'
 
 const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
@@ -161,6 +162,30 @@ describe('useCoinUsage month filter', () => {
     const { result } = renderHook(() => useCoinUsage('2028-02'), { wrapper })
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(calls).toContain('lte(date,2028-02-29)')
+  })
+})
+
+describe('deleted rows (trash)', () => {
+  test('coin usage: deleted in the last 30 days, manual rows only (auto rows are never restorable)', async () => {
+    renderHook(() => useDeletedCoinUse(), { wrapper })
+    await waitFor(() => expect(calls.some((c) => c.startsWith('gte(deleted_at'))).toBe(true))
+    expect(calls).toContain('is(backlog_ep_id,null)')
+    expect(calls).toContain('not(deleted_at,is,null)')
+    expect(calls).toContain('order(deleted_at,{"ascending":false})')
+    const since = calls.find((c) => c.startsWith('gte(deleted_at'))!.slice('gte(deleted_at,'.length, -1)
+    expect(Date.now() - new Date(since).getTime()).toBeGreaterThan(29.9 * 86400000)
+    expect(Date.now() - new Date(since).getTime()).toBeLessThan(30.1 * 86400000)
+  })
+
+  test('expenses: deleted in the last 30 days, newest deletion first, mapped', async () => {
+    state.read = {
+      data: [{ id: 'e1', platform: 'Ridi', amount: '90', date: null, note: '', coins: null, reimbursed: false, created_by: 'u', deleted_at: '2026-12-01T00:00:00Z' }],
+      error: null,
+    }
+    const { result } = renderHook(() => useDeletedExpenses(), { wrapper })
+    await waitFor(() => expect(result.current.data).toHaveLength(1))
+    expect(result.current.data![0]).toMatchObject({ id: 'e1', amount: 90, deletedAt: '2026-12-01T00:00:00Z' })
+    expect(calls).toContain('order(deleted_at,{"ascending":false})')
   })
 })
 

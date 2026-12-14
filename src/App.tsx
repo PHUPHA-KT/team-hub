@@ -21,6 +21,7 @@ import { TodayPage } from '@/features/today/TodayPage'
 import { NewStoriesPage } from '@/features/newstory/NewStoriesPage'
 import { SchedulePage } from '@/features/schedule/SchedulePage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
+import { TrashPage } from '@/features/trash/TrashPage'
 import { IncomePage } from '@/features/income/IncomePage'
 import { useMe } from '@/features/auth/useMe'
 import { canSeeMoney } from '@/lib/permissions'
@@ -53,6 +54,7 @@ export default function App() {
               <Route path="schedule" element={<SchedulePage />} />
               <Route path="expenses" element={<MoneyGuard><ExpensesPage /></MoneyGuard>} />
               <Route path="income" element={<MoneyGuard><IncomePage /></MoneyGuard>} />
+              <Route path="trash" element={<MoneyGuard><TrashPage /></MoneyGuard>} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="teams" replace />} />
                 <Route path="teams" element={<TeamsPage />} />

@@ -2,7 +2,7 @@ import type { Me } from '@/features/auth/useMe'
 
 export type NavKey =
   | 'today' | 'recurring' | 'calendar' | 'new' | 'schedule' | 'all'
-  | 'expenses' | 'income' | 'reports' | 'admin'
+  | 'trash' | 'expenses' | 'income' | 'reports' | 'admin'
 
 export interface NavItem {
   key: NavKey
@@ -51,6 +51,7 @@ const WORK: NavItem[] = [
   item('schedule', '⏳', 'กำหนดการ', '/schedule', 'work'),
   item('all', '🔎', 'ทุกเรื่อง', '/all', 'work'),
 ]
+const TRASH: NavItem[] = [item('trash', '🗑', 'ถังขยะ', '/trash', 'work')]
 const MONEY: NavItem[] = [
   item('expenses', '💸', 'ค่าใช้จ่าย', '/expenses', 'money'),
   item('income', '📈', 'รายได้', '/income', 'money'),
@@ -59,5 +60,5 @@ const MONEY: NavItem[] = [
 const ADMIN: NavItem[] = [item('admin', '⚙', 'หลังบ้าน', '/admin', 'admin')]
 
 export function navItems(me: Me): NavItem[] {
-  return [...WORK, ...(canSeeMoney(me) ? MONEY : []), ...(canSeeBackOffice(me) ? ADMIN : [])]
+  return [...WORK, ...(canSeeMoney(me) ? [...TRASH, ...MONEY] : []), ...(canSeeBackOffice(me) ? ADMIN : [])]
 }

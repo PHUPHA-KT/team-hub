@@ -93,7 +93,7 @@ function NewStoriesView({ me }: { me: Me }) {
   }
 
   async function remove(c: NewStory) {
-    if (await confirm({ title: 'ลบเรื่อง', message: 'ลบเรื่องนี้? ยังดูได้ในประวัติ แต่กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)' })) await deleteNewStory(c.id)
+    if (await confirm({ title: 'ลบเรื่อง', message: 'ลบเรื่องนี้? กู้คืนได้ในถังขยะภายใน 30 วัน · รหัสนี้ยังถูกจองไว้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)' })) await deleteNewStory(c.id)
   }
 
   const renderCard = (c: NewStory) => (

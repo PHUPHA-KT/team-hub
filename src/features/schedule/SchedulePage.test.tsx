@@ -169,10 +169,10 @@ describe('SchedulePage', () => {
     expect(within(screen.getByRole('table', { name: 'กำลังจะเปิด' })).getByRole('columnheader', { name: 'จัดการ' })).toBeInTheDocument()
   })
 
-  test('delete asks with copy that does not promise a restore, then deletes', async () => {
+  test('delete asks with the trash-restore copy, then deletes', async () => {
     setup()
     await userEvent.click(within(rowOf('18-30')).getByRole('button', { name: 'ลบ' }))
-    expect(await screen.findByText('ลบกำหนดการนี้? กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
+    expect(await screen.findByText('ลบกำหนดการนี้? กู้คืนได้ในถังขยะภายใน 30 วัน · รหัสนี้ยังถูกจองไว้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
     expect(api.deleteSchedule).toHaveBeenCalledWith('e2')
   })

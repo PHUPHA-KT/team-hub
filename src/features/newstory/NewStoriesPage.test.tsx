@@ -180,7 +180,7 @@ describe('NewStoriesPage', () => {
   test('delete asks for confirmation then soft deletes', async () => {
     setup()
     await userEvent.click(within(cardEl('18-27')).getByRole('button', { name: 'ลบ' }))
-    expect(await screen.findByText('ลบเรื่องนี้? ยังดูได้ในประวัติ แต่กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
+    expect(await screen.findByText('ลบเรื่องนี้? กู้คืนได้ในถังขยะภายใน 30 วัน · รหัสนี้ยังถูกจองไว้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
     expect(api.deleteNewStory).toHaveBeenCalledWith('c1')
   })

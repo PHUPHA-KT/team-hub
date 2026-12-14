@@ -108,6 +108,29 @@ export function useExpenses(): UseQueryResult<Expense[]> {
   })
 }
 
+const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
+
+/** Expenses deleted in the last 30 days, newest deletion first. RLS lets everyone read; the page filters by who may restore. */
+export function useDeletedExpenses(): UseQueryResult<Expense[]> {
+  return useQuery({
+    queryKey: [...moneyKeys.expenses, 'deleted'],
+    queryFn: async (): Promise<Expense[]> => {
+      const since = trashSince()
+      const rows = await selectAll<ExpenseRow>((from, to) =>
+        supabase
+          .from('expenses')
+          .select(EXPENSE_COLS)
+          .not('deleted_at', 'is', null)
+          .gte('deleted_at', since)
+          .order('deleted_at', { ascending: false })
+          .order('id')
+          .range(from, to) as unknown as PromiseLike<{ data: ExpenseRow[] | null; error: PostgrestError | null }>,
+      )
+      return rows.map(mapExpense)
+    },
+  })
+}
+
 interface UsageRow {
   id: string; team_id: string; platform: string; coins: unknown; eps: string[]; story_id: string | null; backlog_ep_id: string | null
   date: string; note: string; created_by: string | null; created_at: string | null; deleted_at: string | null
@@ -149,6 +172,31 @@ export function useCoinUsage(month: string): UseQueryResult<CoinUse[]> {
           .gte('date', `${month}-01`)
           .lte('date', monthEnd(month))
           .order('date', { ascending: false })
+          .order('id')
+          .range(from, to) as unknown as PromiseLike<{ data: UsageRow[] | null; error: PostgrestError | null }>,
+      )
+      return rows.map(mapUsage)
+    },
+  })
+}
+
+/**
+ * Manual usage rows deleted in the last 30 days, newest deletion first. Auto rows (backlog_ep_id set) are excluded on
+ * purpose: "ลบ (เพิ่มผิด)" refunded them, and restoring one while the episode is re-added would charge twice.
+ */
+export function useDeletedCoinUse(): UseQueryResult<CoinUse[]> {
+  return useQuery({
+    queryKey: ['coinUsage', 'deleted'],
+    queryFn: async (): Promise<CoinUse[]> => {
+      const since = trashSince()
+      const rows = await selectAll<UsageRow>((from, to) =>
+        supabase
+          .from('coin_usage')
+          .select(USAGE_COLS)
+          .not('deleted_at', 'is', null)
+          .is('backlog_ep_id', null)
+          .gte('deleted_at', since)
+          .order('deleted_at', { ascending: false })
           .order('id')
           .range(from, to) as unknown as PromiseLike<{ data: UsageRow[] | null; error: PostgrestError | null }>,
       )

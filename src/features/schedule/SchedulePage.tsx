@@ -56,7 +56,7 @@ function ScheduleView({ me }: { me: Me }) {
   }
 
   async function remove(e: ScheduleEntry) {
-    if (await confirm({ title: 'ลบกำหนดการ', message: 'ลบกำหนดการนี้? กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)' })) await deleteSchedule(e.id)
+    if (await confirm({ title: 'ลบกำหนดการ', message: 'ลบกำหนดการนี้? กู้คืนได้ในถังขยะภายใน 30 วัน · รหัสนี้ยังถูกจองไว้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)' })) await deleteSchedule(e.id)
   }
 
   // Team: the entry's own team, else one of the assignee's teams, both only if I lead them; otherwise the dialog falls back to the view team.

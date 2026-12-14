@@ -17,11 +17,17 @@ describe('permissions', () => {
   it('member sees only the 6 work items', () => {
     expect(navItems(memberMe).map((i) => i.key)).toEqual(['today', 'recurring', 'calendar', 'new', 'schedule', 'all'])
   })
-  it('lead sees all 10 in order', () => {
+  it('lead sees all 11 in order', () => {
     expect(navItems(lead1Me).map((i) => i.key)).toEqual([
-      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'expenses', 'income', 'reports', 'admin',
+      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'trash', 'expenses', 'income', 'reports', 'admin',
     ])
     expect(navItems(lead1Me).find((i) => i.key === 'admin')).toMatchObject({ label: '⚙ หลังบ้าน', path: '/admin', group: 'admin' })
+  })
+  it('trash is shown to a lead and an admin, not to a member or a backup', () => {
+    expect(navItems(lead1Me).find((i) => i.key === 'trash')).toMatchObject({ label: '🗑 ถังขยะ', path: '/trash', group: 'work' })
+    expect(navItems(adminMe).map((i) => i.key)).toContain('trash')
+    expect(navItems(memberMe).map((i) => i.key)).not.toContain('trash')
+    expect(navItems({ ...memberMe, isBackup: true }).map((i) => i.key)).not.toContain('trash')
   })
   it('isLeadOf', () => {
     expect(isLeadOf(multiMe, 't1')).toBe(false)
