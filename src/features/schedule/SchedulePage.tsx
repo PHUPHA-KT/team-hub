@@ -88,12 +88,50 @@ function ScheduleView({ me }: { me: Me }) {
     return <span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ background: COUNTDOWN_BADGE[c.tone] }}>{c.text}</span>
   }
 
+  const actionsOf = (e: ScheduleEntry) => (
+    <ScheduleActions
+      entry={e}
+      canWrite={canWriteSchedule(me, e.teamId)}
+      onMark={(en, s) => void mark(en, s)}
+      onSend={(en) => setDlg({ kind: 'send', entry: en })}
+      onEdit={(en) => setDlg({ kind: 'form', entry: en })}
+      onDelete={(en) => void remove(en)}
+    />
+  )
+
+  // Phones get cards instead of the table (Ref §7.5); same rows, same permission checks, same actions.
+  const cards = (testId: string, list: ScheduleEntry[]) => (
+    <div data-testid={testId} className="grid gap-2 sm:hidden">
+      {list.map((e) => {
+        const sw = SCHEDULE_STATUS[e.status]
+        const href = e.link ? safeUrl(e.link) : '#'
+        const date = e.firstDate
+          ? `ตอนแรก ${thaiDateLabel(e.firstDate, now)} · ที่เหลือ ${e.openDate ? thaiDateLabel(e.openDate, now) : '—'}`
+          : e.openDate ? thaiDateLabel(e.openDate, now) : '—'
+        const meta = [date, nameOf(e.personId), countdown(e, now)?.text].filter(Boolean).join(' · ')
+        return (
+          <article key={e.id} aria-label={e.code} className="grid gap-1.5 rounded-lg border bg-card p-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="font-medium">{e.code}</span>
+              {href !== '#' && <a href={href} target="_blank" rel="noopener noreferrer" aria-label="ลิงก์">🔗</a>}
+              <span className="ml-auto rounded-full px-2 py-0.5 text-xs" style={{ background: sw.bg, color: sw.fg }}>{sw.label}</span>
+            </div>
+            <div className="text-xs text-muted-foreground">{meta}</div>
+            {e.note && <p className="rounded-md bg-muted/50 px-2 py-1 text-muted-foreground">{e.note}</p>}
+            {actionsOf(e)}
+          </article>
+        )
+      })}
+    </div>
+  )
+
   const table = (label: string, list: ScheduleEntry[]) => (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className="hidden overflow-x-auto rounded-lg border bg-card sm:block">
       <table aria-label={label} className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
-            {['วันที่เปิด', 'นับถอยหลัง', 'เรื่อง', 'คนทำ', 'สถานะ', 'หมายเหตุ', ''].map((h, i) => <th key={i} className="px-3 py-2 font-medium">{h}</th>)}
+            {['วันที่เปิด', 'นับถอยหลัง', 'เรื่อง', 'คนทำ', 'สถานะ', 'หมายเหตุ'].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
+            <th className="px-3 py-2 font-medium"><span className="sr-only">จัดการ</span></th>
           </tr>
         </thead>
         <tbody>
@@ -114,14 +152,7 @@ function ScheduleView({ me }: { me: Me }) {
                 </td>
                 <td className="px-3 py-2 text-muted-foreground">{e.note || '—'}</td>
                 <td className="px-3 py-2">
-                  <ScheduleActions
-                    entry={e}
-                    canWrite={canWriteSchedule(me, e.teamId)}
-                    onMark={(en, s) => void mark(en, s)}
-                    onSend={(en) => setDlg({ kind: 'send', entry: en })}
-                    onEdit={(en) => setDlg({ kind: 'form', entry: en })}
-                    onDelete={(en) => void remove(en)}
-                  />
+                  {actionsOf(e)}
                 </td>
               </tr>
             )
@@ -148,7 +179,7 @@ function ScheduleView({ me }: { me: Me }) {
         <>
           <section className="grid gap-2">
             <h2 className="text-sm font-semibold">📅 กำลังจะเปิด</h2>
-            {upcoming.length === 0 ? <p className="text-muted-foreground">ไม่มีเรื่องที่รอเปิด</p> : table('กำลังจะเปิด', upcoming)}
+            {upcoming.length === 0 ? <p className="text-muted-foreground">ไม่มีเรื่องที่รอเปิด</p> : <>{cards('sched-cards-upcoming', upcoming)}{table('กำลังจะเปิด', upcoming)}</>}
           </section>
           {opened.length > 0 && (
             <section className="grid gap-2">
@@ -157,7 +188,7 @@ function ScheduleView({ me }: { me: Me }) {
                 {!showAllOpened && hidden > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => setShowAllOpened(true)}>ดูทั้งหมด (+{hidden})</Button>}
                 {showAllOpened && <Button type="button" size="sm" variant="ghost" onClick={() => setShowAllOpened(false)}>ซ่อนที่เก่ากว่า 14 วัน</Button>}
               </div>
-              {shownOpened.length > 0 && table('เปิดแล้ว', shownOpened)}
+              {shownOpened.length > 0 && <>{cards('sched-cards-opened', shownOpened)}{table('เปิดแล้ว', shownOpened)}</>}
             </section>
           )}
         </>

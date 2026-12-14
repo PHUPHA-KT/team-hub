@@ -40,7 +40,7 @@ export function TeamNoteBox({ teamId, canEdit }: { teamId: string; canEdit: bool
           <textarea aria-label="โน้ต" rows={8} className="w-full rounded-lg border border-input bg-transparent p-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" value={draft} onChange={(e) => setDraft(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button type="button" size="sm" variant="outline" onClick={() => setDraft(null)}>ยกเลิก</Button>
-            <Button type="button" size="sm" disabled={busy} aria-label="บันทึกโน้ต" onClick={() => void save()}>บันทึก</Button>
+            <Button type="button" size="sm" disabled={busy || draft.replace(/\s+$/, '') === note} aria-label="บันทึกโน้ต" onClick={() => void save()}>บันทึก</Button>
           </div>
         </>
       )}

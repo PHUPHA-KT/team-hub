@@ -74,7 +74,9 @@ function setup() {
     </ConfirmProvider>,
   )
 }
-const rowOf = (code: string) => screen.getByText(code).closest('tr') as HTMLElement
+// The table and the mobile card list both render every entry (CSS picks one), so tests scope to one of them.
+const rowOf = (code: string) => screen.getAllByText(code).map((n) => n.closest('tr')).find((r): r is HTMLTableRowElement => r !== null) as HTMLElement
+const mobileCardOf = (code: string) => within(screen.getByTestId('sched-cards-upcoming')).getByRole('article', { name: code })
 
 describe('SchedulePage', () => {
   test('upcoming sorts by next date, undated last; opened is separate', () => {
@@ -108,12 +110,12 @@ describe('SchedulePage', () => {
 
   test('opened section keeps a 14-day window with a toggle', async () => {
     setup()
-    expect(screen.getByText('เปิดใหม่ล่าสุด')).toBeInTheDocument()
-    expect(screen.queryByText('เปิดนานแล้ว')).not.toBeInTheDocument()
+    expect(screen.getAllByText('เปิดใหม่ล่าสุด').length).toBeGreaterThan(0)
+    expect(screen.queryAllByText('เปิดนานแล้ว')).toHaveLength(0)
     await userEvent.click(screen.getByRole('button', { name: 'ดูทั้งหมด (+1)' }))
-    expect(screen.getByText('เปิดนานแล้ว')).toBeInTheDocument()
+    expect(screen.getAllByText('เปิดนานแล้ว').length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'ซ่อนที่เก่ากว่า 14 วัน' }))
-    expect(screen.queryByText('เปิดนานแล้ว')).not.toBeInTheDocument()
+    expect(screen.queryAllByText('เปิดนานแล้ว')).toHaveLength(0)
   })
 
   test('serial bar shows latest, next button and reserved; the button opens the dialog with the code', async () => {
@@ -142,6 +144,39 @@ describe('SchedulePage', () => {
     expect(within(row).queryByRole('button', { name: '→ เรื่องเปิดใหม่' })).not.toBeInTheDocument()
   })
 
+  test('the mobile card list shows code, status, meta line, note and the same actions for a lead', async () => {
+    state.entries = [entry({ id: 'e1', code: '18-28-แรก', firstDate: '2026-12-16', openDate: '2026-12-20', personId: 'p2', note: 'รอไฟล์', status: 'planned' })]
+    setup()
+    const card = mobileCardOf('18-28-แรก')
+    expect(within(card).getByText('วางแผนไว้')).toBeInTheDocument()
+    expect(within(card).getByText(/ตอนแรก พ. 16 ธ.ค. · ที่เหลือ อา. 20 ธ.ค. · สมศรี · ตอนแรก อีก 2 วัน/)).toBeInTheDocument()
+    expect(within(card).getByText('รอไฟล์')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: '→ เรื่องเปิดใหม่' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'แก้ไข' })).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: '✓ ตอนแรกออก' }))
+    expect(api.markSchedule).toHaveBeenCalledWith('e1', 'firstout')
+  })
+
+  test('the mobile card list is read-only for a member', () => {
+    meState.data = meOf({ role: 'member' })
+    setup()
+    const card = mobileCardOf('18-30')
+    expect(within(card).queryByRole('button', { name: 'แก้ไข' })).not.toBeInTheDocument()
+  })
+
+  test('the actions column header has a screen-reader label', () => {
+    setup()
+    expect(within(screen.getByRole('table', { name: 'กำลังจะเปิด' })).getByRole('columnheader', { name: 'จัดการ' })).toBeInTheDocument()
+  })
+
+  test('delete asks with copy that does not promise a restore, then deletes', async () => {
+    setup()
+    await userEvent.click(within(rowOf('18-30')).getByRole('button', { name: 'ลบ' }))
+    expect(await screen.findByText('ลบกำหนดการนี้? กู้คืนไม่ได้ และรหัสนี้จะใช้ซ้ำไม่ได้ (ถ้าพิมพ์ผิด ให้กดแก้ไขแทน)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
+    expect(api.deleteSchedule).toHaveBeenCalledWith('e2')
+  })
+
   test('a member sees the page read-only', () => {
     meState.data = meOf({ role: 'member' })
     setup()
@@ -149,7 +184,7 @@ describe('SchedulePage', () => {
     expect(screen.queryByRole('button', { name: 'แก้ไข' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ลบ' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '✓ เปิดแล้ว' })).not.toBeInTheDocument()
-    expect(screen.getByText('18-30')).toBeInTheDocument()
+    expect(screen.getAllByText('18-30').length).toBeGreaterThan(0)
   })
 
   test('saving the team note calls saveTeamNote and toasts', async () => {
@@ -163,6 +198,17 @@ describe('SchedulePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกโน้ต' }))
     expect(api.saveTeamNote).toHaveBeenCalledWith('t1', 'โน้ตใหม่')
     expect(toast.success).toHaveBeenCalledWith('บันทึกโน้ตแล้ว')
+  })
+
+  test('the note save button stays disabled until the draft differs from the saved note', async () => {
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '+ เพิ่มกำหนดการ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'แก้ไขโน้ต' }))
+    expect(screen.getByRole('button', { name: 'บันทึกโน้ต' })).toBeDisabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'โน้ต' }), 'x')
+    expect(screen.getByRole('button', { name: 'บันทึกโน้ต' })).toBeEnabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'โน้ต' }), '{Backspace}')
+    expect(screen.getByRole('button', { name: 'บันทึกโน้ต' })).toBeDisabled()
   })
 
   test('adding an entry runs the code check, then creates it', async () => {
