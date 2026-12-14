@@ -47,7 +47,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       {current && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
+          className="fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-md border bg-card px-4 py-2 text-sm text-card-foreground shadow-lg"
         >
           <span>{current.label}</span>
           <button type="button" className="font-medium text-primary hover:underline" onClick={() => void run(current)}>

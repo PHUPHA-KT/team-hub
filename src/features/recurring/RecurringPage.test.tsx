@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { Me } from '@/features/auth/useMe'
 import type { Story, StatusMap } from '@/features/work/types'
 import { UndoProvider } from '@/features/work/undo'
+import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
 import { PromptProvider } from '@/features/work/components/PromptDialog'
 import { RecurringPage } from './RecurringPage'
 
@@ -42,6 +43,12 @@ vi.mock('@/features/work/api', () => ({
   useStatuses: () => ({ data: storyState.statuses }),
   setStatus: (...a: unknown[]) => setStatus(...(a as [])),
   setStoryLinks: (...a: unknown[]) => setStoryLinks(...(a as [])),
+  addBacklog: vi.fn(),
+  finishBacklog: vi.fn(),
+  unfinishBacklog: vi.fn(),
+  removeBacklog: vi.fn(),
+  clearBacklog: vi.fn(),
+  setLastEp: vi.fn(),
 }))
 
 const base: Story = {
@@ -70,9 +77,11 @@ function setup(me: Me = lead) {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   render(
     <UndoProvider>
-      <PromptProvider>
-        <RecurringPage />
-      </PromptProvider>
+      <ConfirmProvider>
+        <PromptProvider>
+          <RecurringPage />
+        </PromptProvider>
+      </ConfirmProvider>
     </UndoProvider>,
   )
   return user
@@ -92,6 +101,15 @@ beforeEach(() => {
 })
 
 describe('RecurringPage', () => {
+  test('＋ ตอน opens the backlog dialog; rows show last-ep badge and backlog chips', async () => {
+    const user = setup()
+    await user.click(screen.getByRole('button', { name: 'พุธ' }))
+    expect(within(row('s4', 'พุธ')).getByText('ค้าง 1 ตอน')).toBeInTheDocument()
+    expect(within(row('s4', 'พุธ')).getByText('ล่าสุด ?')).toBeInTheDocument()
+    await user.click(within(row('s4', 'พุธ')).getByRole('button', { name: '＋ ตอน' }))
+    expect(screen.getByText('ตอนที่ค้าง — รอดรอปเรื่อง')).toBeInTheDocument()
+  })
+
   test('filtering by day จันทร์ shows only Monday rows', async () => {
     const user = setup()
     await user.click(screen.getByRole('button', { name: 'จันทร์' }))

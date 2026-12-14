@@ -11,6 +11,7 @@ import { AccountsPage } from '@/features/admin/accounts/AccountsPage'
 import { Toaster } from '@/components/ui/sonner'
 import { UndoProvider } from '@/features/work/undo'
 import { PromptProvider } from '@/features/work/components/PromptDialog'
+import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
 import { RecurringPage } from '@/features/recurring/RecurringPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
@@ -23,6 +24,7 @@ export default function App() {
         <HashRouter>
           <UndoProvider>
           <PromptProvider>
+          <ConfirmProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<AppShell />}>
@@ -38,6 +40,7 @@ export default function App() {
               <Route path="*" element={<ComingSoon />} />
             </Route>
           </Routes>
+          </ConfirmProvider>
           </PromptProvider>
           </UndoProvider>
         </HashRouter>

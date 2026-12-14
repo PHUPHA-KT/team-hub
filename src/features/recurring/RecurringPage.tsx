@@ -7,6 +7,7 @@ import { usePrefs } from '@/features/shell/usePrefs'
 import { useTeams } from '@/features/admin/teams/api'
 import { useStatuses, useStories } from '@/features/work/api'
 import type { DayName, Story } from '@/features/work/types'
+import { BacklogDialog } from '@/features/work/components/BacklogDialog'
 import { StoryRow } from '@/features/work/components/StoryRow'
 import { isLeadOf } from '@/lib/permissions'
 import { PERSON_COLORS, PERSON_UNASSIGNED } from '@/lib/work/colors'
@@ -55,6 +56,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const today = workDay().weekday
   const [dayFilter, setDayFilterState] = useState<DayFilter>(prefs.autoToday ? today : 'ทั้งหมด')
   const [personFilter, setPersonFilter] = useState('ทั้งหมด')
+  const [backlogStoryId, setBacklogStoryId] = useState<string | null>(null)
   const [showDropped, setShowDropped] = useState(false)
   const [showOnlyPending, setShowOnlyPending] = useState(false)
   const [searchInput, setSearchInput] = useState('')
@@ -91,6 +93,10 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const scopeTeams = teams.filter((t) => (viewTeamId ? t.id === viewTeamId : seeAll || myTeamIds.includes(t.id)))
   const scopeMembers = dedupe(scopeTeams.flatMap((t) => t.members))
   const colorIndex = new Map(dedupe(teams.flatMap((t) => t.members)).map((m, i) => [m.personId, i]))
+  const nameMap = new Map(teams.flatMap((t) => t.members).map((m) => [m.personId, m.name]))
+  const nameOf = (personId: string | null) => (personId ? nameMap.get(personId) ?? '' : '')
+  const openBacklog = onOpenBacklog ?? ((s: Story) => setBacklogStoryId(s.id))
+  const backlogStory = backlogStoryId ? fetched.find((s) => s.id === backlogStoryId) : undefined
   const teamNameOf = (personId: string) => scopeTeams.find((t) => t.members.some((m) => m.personId === personId))?.name
 
   const myPersonId = me.person?.id
@@ -189,7 +195,8 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
                   statuses={statuses}
                   me={me}
                   canLead={!me.isBackup && isLeadOf(me, s.teamId)}
-                  onOpenBacklog={onOpenBacklog}
+                  onOpenBacklog={openBacklog}
+                  nameOf={nameOf}
                   onOpenMenu={onOpenMenu}
                   extra={renderExtra?.(s, rowDay)}
                 />
@@ -198,6 +205,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
           )
         })
       )}
+      {backlogStory && !me.isBackup && <BacklogDialog story={backlogStory} nameOf={nameOf} onClose={() => setBacklogStoryId(null)} />}
     </div>
   )
 }

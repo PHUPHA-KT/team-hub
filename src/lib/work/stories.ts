@@ -9,6 +9,7 @@ import {
   WEEKDAYS,
   workDay,
 } from './time'
+import { sortEpisodes } from './episodes'
 
 // ── names ────────────────────────────────────────────────────────────────────
 type Named = Pick<Story, 'name' | 'origName'>
@@ -218,3 +219,20 @@ export function filterStories(stories: readonly Story[], f: RecurringFilter, now
     return nameMatches(s, f.search)
   })
 }
+
+export interface OwnerGroup { ownerId: string | null; eps: BacklogEp[] }
+
+/** Backlog episodes grouped by owner (current owner first), each group sorted per Ref §5. */
+export function backlogByOwner(s: Pick<Story, 'personId' | 'backlog'>): OwnerGroup[] {
+  const groups = new Map<string | null, BacklogEp[]>()
+  for (const ep of s.backlog) {
+    const o = epOwner(s, ep)
+    groups.set(o, [...(groups.get(o) ?? []), ep])
+  }
+  const rank = new Map(sortEpisodes(s.backlog.map((e) => e.ep)).map((e, i) => [e, i]))
+  const out = [...groups].map(([ownerId, eps]) => ({ ownerId, eps: eps.sort((a, b) => rank.get(a.ep)! - rank.get(b.ep)!) }))
+  return out.sort((a, b) => Number(b.ownerId === s.personId) - Number(a.ownerId === s.personId))
+}
+
+export const hasForeignBacklog = (s: Pick<Story, 'personId' | 'backlog'>): boolean =>
+  s.backlog.some((ep) => ep.ownerPersonId && ep.ownerPersonId !== s.personId)

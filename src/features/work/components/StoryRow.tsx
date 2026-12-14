@@ -5,7 +5,9 @@ import { DAY_PILL, DROP_META, STATUS_META } from '@/lib/work/colors'
 import { displayName, isEffectivelyDropped, itemDays, monthDatesLabel } from '@/lib/work/stories'
 import { currentOccurrence, isPaused, nextOccurrence, thaiDateLabel } from '@/lib/work/time'
 import { cn } from 'cn'
+import { BacklogChips } from './BacklogChips'
 import { CopyButtons } from './CopyButtons'
+import { LastEpBadge } from './LastEpBadge'
 import { OpenButtons } from './OpenButtons'
 import { SourceBadge } from './SourceBadge'
 import { StatusControl } from './StatusControl'
@@ -19,7 +21,9 @@ export interface StoryRowProps {
   canLead: boolean
   onOpenBacklog?: (story: Story) => void
   onOpenMenu?: (story: Story, rowDay: DayName) => void
-  /** Slot under the title: last-episode badge and backlog chips (Task 6). */
+  /** Resolves a person id to a display name (for foreign backlog owners). */
+  nameOf?: (personId: string | null) => string
+  /** Free slot under the backlog chips. */
   extra?: ReactNode
 }
 
@@ -39,7 +43,7 @@ function dayPill(story: Story, rowDay: DayName) {
   )
 }
 
-export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, onOpenMenu, extra }: StoryRowProps) {
+export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, onOpenMenu, nameOf = () => '', extra }: StoryRowProps) {
   const days = itemDays(story)
   const paused = isPaused(story.pauseUntil)
   const readOnly = me.isBackup
@@ -58,6 +62,7 @@ export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, 
             {story.code && <span className="text-muted-foreground">{story.code} · </span>}
             {name || '(ไม่มีชื่อ)'}
           </span>
+          <LastEpBadge story={story} readOnly={readOnly} />
           {days.length > 1 && (
             <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground" title={days.join(' · ')}>
               {days.length} วัน/สัปดาห์
@@ -80,6 +85,7 @@ export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, 
           )}
         </div>
         {story.name && story.origName && <div className="truncate text-xs text-muted-foreground">{story.origName}</div>}
+        <BacklogChips story={story} nameOf={nameOf} readOnly={readOnly} />
         {extra}
       </div>
       {dayPill(story, rowDay)}
