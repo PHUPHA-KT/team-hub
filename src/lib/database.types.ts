@@ -533,6 +533,9 @@ isOneToOne: true
 "import_income":
 { Args: { "p_rows": Json }; Returns: number
                            },
+"import_legacy":
+{ Args: { "p": Json,"p_final"?: boolean }; Returns: Json
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
