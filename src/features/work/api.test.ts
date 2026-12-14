@@ -11,17 +11,24 @@ const state = {
   insert: { data: { id: 's1' } as unknown, error: null as { message: string; code?: string } | null },
   siblings: [] as { id: string; sort: number }[],
   storyPerson: 'old-owner' as string | null,
+  rows: [{ id: 'x' }] as { id: string }[],
 }
+const calls: string[] = []
 
 function chain(table: string, op: string) {
   const c: Record<string, unknown> = {}
   const result = () => {
     if (op === 'select' && table === 'day_links') return { data: state.siblings, error: null }
     if (op === 'select' && table === 'stories') return { data: { person_id: state.storyPerson }, error: null }
-    if (op === 'update') return { data: [{ id: 'x' }], error: null }
+    if (op === 'update' || op === 'delete') return { data: state.rows, error: null }
+    if (op === 'select' && table === 'story_status') return { data: [], error: null }
     return { data: null, error: null }
   }
-  for (const m of ['eq', 'is', 'order', 'limit', 'select']) c[m] = () => c
+  for (const m of ['eq', 'is', 'order', 'limit', 'select', 'gte', 'lte'])
+    c[m] = (...a: unknown[]) => {
+      calls.push(`${table}.${m}(${a.join(',')})`)
+      return c
+    }
   c.single = () => Promise.resolve(op === 'insert' ? state.insert : result())
   c.then = (a: (v: unknown) => unknown, b?: (e: unknown) => unknown) => Promise.resolve(result()).then(a, b)
   return c
@@ -47,7 +54,14 @@ vi.mock('@/lib/supabase', () => ({
 }))
 
 import { queryClient } from '@/lib/queryClient'
-import { addBacklog, createStory, moveDayLink, reassignStory, setStatus, type StoryInput } from './api'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { renderHook, waitFor } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import {
+  addBacklog, createStory, deleteArchive, deleteDayLink, moveDayLink, reassignStory, setStatus, setStoryLinks, updateDayLink,
+  useStatuses, type StoryInput,
+} from './api'
+import { weekStart, workDay } from '@/lib/work/time'
 
 const input: StoryInput = {
   teamId: 't1', personId: null, code: 'A1', name: 'n', origName: '', days: ['จันทร์'], monthDates: [],
@@ -63,6 +77,8 @@ beforeEach(() => {
   state.insert = { data: { id: 's1' }, error: null }
   state.siblings = []
   state.storyPerson = 'old-owner'
+  state.rows = [{ id: 'x' }]
+  calls.length = 0
 })
 
 describe('work api', () => {
@@ -110,5 +126,35 @@ describe('work api', () => {
   test('reassignStory without keepOldOwnerEps leaves backlog alone', async () => {
     await reassignStory('s1', { personId: 'new', teamId: 't1', days: ['จันทร์'], keepOldOwnerEps: false })
     expect(log).toEqual(['update:stories'])
+  })
+
+  test('setStoryLinks sends every argument, null meaning unchanged', async () => {
+    await setStoryLinks('s1', { link: 'https://x' })
+    await setStoryLinks('s1', { gdrive: 'https://d' })
+    expect(rpcCalls[0]).toEqual({ name: 'set_story_links', args: { p_story: 's1', p_link: 'https://x', p_gdrive: null } })
+    expect(rpcCalls[1].args).toEqual({ p_story: 's1', p_link: null, p_gdrive: 'https://d' })
+  })
+
+  test('useStatuses filters weekly rows by this week and by-date rows by a date-bounded day', async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
+    queryClient.clear()
+    const { result } = renderHook(() => useStatuses(), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const [y, m, d] = workDay().ymd.split('-').map(Number)
+    const cutoff = new Date(Date.UTC(y, m - 1, d - 100)).toISOString().slice(0, 10)
+    expect(calls).toContain(`story_status.eq(week_start,${weekStart()})`)
+    expect(calls).toContain(`story_status.gte(day,${cutoff})`)
+    expect(calls).toContain('story_status.lte(day,9999-12-31)')
+  })
+
+  test.each([
+    ['deleteDayLink', () => deleteDayLink('l1')],
+    ['moveDayLink', () => moveDayLink('l1', 'จันทร์', null)],
+    ['deleteArchive', () => deleteArchive('a1')],
+    ['updateDayLink', () => updateDayLink('l1', { url: 'u', label: 'l' })],
+  ])('%s treats an RLS-filtered empty result as failure', async (_n, run) => {
+    state.rows = []
+    expect(await run()).toBe(false)
+    expect(toastError).toHaveBeenCalledWith('ไม่มีสิทธิ์')
   })
 })

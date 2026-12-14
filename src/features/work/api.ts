@@ -100,13 +100,21 @@ export function useStatuses(): UseQueryResult<StatusMap> {
     queryKey: workKeys.statuses(week),
     queryFn: async (): Promise<StatusMap> => {
       const cutoff = shiftYmd(workDay().ymd, -100)
-      const { data, error } = await supabase
-        .from('story_status')
-        .select('story_id, week_start, day, status')
-        .gte('week_start', weekStartOf(cutoff))
-      if (error) throw error
+      const cols = 'story_id, week_start, day, status'
+      // Weekly rows: this week only. By-date rows: day is a date >= cutoff (Thai weekday names sort after '9999-12-31').
+      const [weekly, byDate] = await Promise.all([
+        supabase.from('story_status').select(cols).eq('week_start', week),
+        supabase
+          .from('story_status')
+          .select(cols)
+          .gte('week_start', weekStartOf(cutoff))
+          .gte('day', cutoff)
+          .lte('day', '9999-12-31'),
+      ])
+      if (weekly.error) throw weekly.error
+      if (byDate.error) throw byDate.error
       const map: StatusMap = {}
-      for (const r of data ?? []) {
+      for (const r of [...(weekly.data ?? []), ...(byDate.data ?? [])]) {
         const keep = DATE_KEY.test(r.day) ? r.day >= cutoff : r.week_start === week
         if (!keep) continue
         ;(map[r.story_id] ??= {})[r.day] = r.status as Exclude<Status, 'pending'>
@@ -157,6 +165,7 @@ function fail(err: PgError, storyDup = false): false {
 }
 
 const LEAD_ONLY = 'เฉพาะหัวหน้าทีม'
+const NO_RIGHTS = 'ไม่มีสิทธิ์'
 
 async function inv(...keys: string[]): Promise<void> {
   await Promise.all(keys.map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
@@ -198,7 +207,8 @@ export const missedToBacklog = (storyId: string, key: string, eps: string[]) =>
   rpcDone('missed_to_backlog', { p_story: storyId, p_key: key, p_eps: eps }, 'stories', 'story_status')
 
 export function setStoryLinks(storyId: string, links: { link?: string; gdrive?: string }): Promise<boolean> {
-  return rpcDone('set_story_links', { p_story: storyId, p_link: links.link, p_gdrive: links.gdrive } as Fns['set_story_links']['Args'], 'stories')
+  // The server treats null as "leave unchanged"; generated types omit the nullability, and every argument must be sent.
+  return rpcDone('set_story_links', { p_story: storyId, p_link: links.link ?? null, p_gdrive: links.gdrive ?? null } as Fns['set_story_links']['Args'], 'stories')
 }
 
 export const setLastEp = (storyId: string, lastEp: string | null) =>
@@ -294,14 +304,15 @@ export async function addDayLink(day: DayName, url: string, label: string): Prom
 export async function updateDayLink(id: string, patch: { url: string; label: string }): Promise<boolean> {
   const { data, error } = await supabase.from('day_links').update(patch).eq('id', id).select('id')
   if (error) return fail(error)
-  if (!data || data.length === 0) return fail({ message: 'ไม่มีสิทธิ์ในทีมนี้' })
+  if (!data || data.length === 0) return fail({ message: NO_RIGHTS })
   await inv('day_links')
   return true
 }
 
 export async function deleteDayLink(id: string): Promise<boolean> {
-  const { error } = await supabase.from('day_links').delete().eq('id', id)
+  const { data, error } = await supabase.from('day_links').delete().eq('id', id).select('id')
   if (error) return fail(error)
+  if (!data || data.length === 0) return fail({ message: NO_RIGHTS })
   await inv('day_links')
   return true
 }
@@ -316,8 +327,9 @@ export async function moveDayLink(id: string, day: DayName, beforeId: string | n
   if (idx < 0) sort = (list[list.length - 1]?.sort ?? 0) + 1
   else if (idx === 0) sort = list[0].sort - 1
   else sort = (list[idx - 1].sort + list[idx].sort) / 2
-  const { error } = await supabase.from('day_links').update({ day, sort }).eq('id', id)
+  const { data: moved, error } = await supabase.from('day_links').update({ day, sort }).eq('id', id).select('id')
   if (error) return fail(error)
+  if (!moved || moved.length === 0) return fail({ message: NO_RIGHTS })
   await inv('day_links')
   return true
 }
@@ -326,8 +338,9 @@ export const archiveDayLinks = (byName: string) =>
   rpcDone('archive_day_links', { p_by_name: byName }, 'day_links', 'day_links_archive')
 
 export async function deleteArchive(id: string): Promise<boolean> {
-  const { error } = await supabase.from('day_links_archive').delete().eq('id', id)
+  const { data, error } = await supabase.from('day_links_archive').delete().eq('id', id).select('id')
   if (error) return fail(error)
+  if (!data || data.length === 0) return fail({ message: NO_RIGHTS })
   await inv('day_links_archive')
   return true
 }
