@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(103);
+select plan(105);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -331,7 +331,7 @@ select act_as('admin@test.local');
 select lives_ok($$update public.new_stories set done_at = now() where id = 'f2000000-0000-0000-0000-000000000007'$$,
   'admin may update guarded columns directly');
 select throws_ok($$update public.new_stories set chain_id = gen_random_uuid() where id = 'f2000000-0000-0000-0000-000000000007'$$,
-  'P0001', 'แก้ได้เฉพาะแอดมิน', 'even admin cannot change chain_id');
+  'P0001', 'แก้สายรหัสไม่ได้', 'even admin cannot change chain_id');
 
 -- split_rotation (internal; called as the owner). Rotation order, departed members dropped, newcomers appended.
 reset role;
@@ -344,6 +344,13 @@ update public.teams set split_rotate = array['b0000000-0000-0000-0000-0000000000
 select is(public.split_rotation('c0000000-0000-0000-0000-000000000001'),
   array['b0000000-0000-0000-0000-000000000006','b0000000-0000-0000-0000-000000000003']::uuid[],
   'split_rotation drops non-members and the fixed last, appends other members');
+
+-- no hard delete for anyone on the client path (soft delete only)
+select act_as('lead1@test.local');
+select throws_ok($$delete from public.new_stories where id = 'f2000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'a lead cannot hard-delete a new story');
+select throws_ok($$delete from public.schedule_entries where id = 'f3000000-0000-0000-0000-000000000003'$$,
+  '42501', null, 'a lead cannot hard-delete a schedule entry');
 
 select * from finish();
 rollback;

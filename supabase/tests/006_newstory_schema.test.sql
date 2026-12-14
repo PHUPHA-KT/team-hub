@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(38);
 
 -- code_keys
 select is(public.code_keys('7-18-44'), array['s:18-44'], 'code_keys 7-18-44');
@@ -47,7 +47,7 @@ select isnt((select chain_id from public.stories where id = 'd1000000-0000-0000-
   'ffffffff-0000-0000-0000-000000000002'::uuid, 'forged chain_id is overwritten');
 select throws_ok($$update public.stories set chain_id = gen_random_uuid()
   where id = 'd1000000-0000-0000-0000-0000000000a1'$$,
-  'P0001', 'แก้ได้เฉพาะแอดมิน', 'chain_id cannot be updated');
+  'P0001', 'แก้สายรหัสไม่ได้', 'chain_id cannot be updated');
 
 -- two inserts of the same key in different chains
 insert into public.schedule_entries (code) values ('18-59-');
@@ -125,6 +125,17 @@ reset role;
 -- realtime
 select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'
   and tablename in ('schedule_entries','new_stories','new_story_ticks','team_notes')), 4, 'new tables published to realtime');
+
+-- days checks mirror stories
+select throws_ok($$insert into public.new_stories (team_id, code, days)
+  values ('c0000000-0000-0000-0000-000000000001', 'วันผิด', array['วันพุธ'])$$,
+  '23514', null, 'an unknown day on a new story is rejected');
+select throws_ok($$insert into public.new_stories (team_id, code, days)
+  values ('c0000000-0000-0000-0000-000000000001', 'วันผสม', array['จันทร์','ไม่ระบุวัน'])$$,
+  '23514', null, 'an exclusive day cannot mix with weekdays');
+select throws_ok($$insert into public.new_stories (team_id, code, days, month_dates)
+  values ('c0000000-0000-0000-0000-000000000001', 'วันที่ผิด', array['ตามวันที่'], array[32])$$,
+  '23514', null, 'month_dates outside 1..31 is rejected');
 
 select * from finish();
 rollback;

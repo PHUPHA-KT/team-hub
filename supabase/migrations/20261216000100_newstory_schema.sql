@@ -60,7 +60,7 @@ create table public.new_stories (
   code text not null default '',
   link text not null default '',
   gdrive text not null default '',
-  days text[] not null default '{}',
+  days text[] not null default '{ไม่ระบุวัน}',
   month_dates int[] not null default '{}',
   split jsonb,
   promoted_story_id uuid references public.stories (id),
@@ -72,7 +72,16 @@ create table public.new_stories (
   updated_at timestamptz default now(),
   created_by uuid default auth.uid(),
   deleted_at timestamptz,
-  legacy_id text unique
+  legacy_id text unique,
+  -- Same shape rules as stories (phase 2): a bad day would otherwise crash the card.
+  constraint new_stories_days_valid check (
+    cardinality(days) >= 1
+    and days <@ array['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์','ตามวันที่','ไม่ระบุวัน','จบแล้ว']::text[]
+  ),
+  constraint new_stories_days_exclusive check (
+    cardinality(days) = 1 or not (days && array['ตามวันที่','ไม่ระบุวัน','จบแล้ว']::text[])
+  ),
+  constraint new_stories_month_dates_range check (1 <= all (month_dates) and 31 >= all (month_dates))
 );
 create index new_stories_team_idx on public.new_stories (team_id) where deleted_at is null;
 
@@ -98,6 +107,7 @@ alter table public.stories
   add column code_keys text[] generated always as (public.code_keys(code)) stored;
 -- stories_code_live_uniq stays as-is.
 
+create index stories_chain_idx on public.stories (chain_id) where deleted_at is null;
 create index stories_code_keys_idx on public.stories using gin (code_keys);
 create index new_stories_code_keys_idx on public.new_stories using gin (code_keys);
 create index schedule_entries_code_keys_idx on public.schedule_entries using gin (code_keys);
@@ -111,7 +121,7 @@ begin
       new.chain_id := gen_random_uuid();
     end if;
   elsif new.chain_id is distinct from old.chain_id then
-    raise exception 'แก้ได้เฉพาะแอดมิน';
+    raise exception 'แก้สายรหัสไม่ได้';
   end if;
   return new;
 end;
@@ -134,9 +144,9 @@ begin
   foreach k in array public.code_keys(new.code) loop
     continue when k = any (v_old);
     perform pg_advisory_xact_lock(hashtext('code:' || k));
-    if exists (select 1 from public.stories x where k = any (x.code_keys) and x.chain_id <> new.chain_id and x.id <> new.id)
-      or exists (select 1 from public.new_stories x where k = any (x.code_keys) and x.chain_id <> new.chain_id and x.id <> new.id)
-      or exists (select 1 from public.schedule_entries x where k = any (x.code_keys) and x.chain_id <> new.chain_id and x.id <> new.id)
+    if exists (select 1 from public.stories x where x.code_keys @> array[k] and x.chain_id <> new.chain_id and x.id <> new.id)
+      or exists (select 1 from public.new_stories x where x.code_keys @> array[k] and x.chain_id <> new.chain_id and x.id <> new.id)
+      or exists (select 1 from public.schedule_entries x where x.code_keys @> array[k] and x.chain_id <> new.chain_id and x.id <> new.id)
     then
       raise exception 'รหัสนี้มีอยู่แล้ว' using errcode = '23505';
     end if;

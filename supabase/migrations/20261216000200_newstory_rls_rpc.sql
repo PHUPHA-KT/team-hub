@@ -156,8 +156,6 @@ create policy new_stories_insert on public.new_stories for insert to authenticat
 create policy new_stories_update on public.new_stories for update to authenticated
   using (not public.is_backup() and (public.is_admin() or public.is_lead_of(team_id)))
   with check (not public.is_backup() and (public.is_admin() or public.is_lead_of(team_id)));
-create policy new_stories_delete on public.new_stories for delete to authenticated
-  using (not public.is_backup() and (public.is_admin() or public.is_lead_of(team_id)));
 
 -- Ticks: read only; writes go through set_new_story_tick.
 create policy new_story_ticks_select on public.new_story_ticks for select to authenticated
@@ -173,9 +171,9 @@ create policy schedule_update on public.schedule_entries for update to authentic
     or (team_id is null and public.is_lead_anywhere())))
   with check (not public.is_backup() and (public.is_admin() or public.is_lead_of(team_id)
     or (team_id is null and public.is_lead_anywhere())));
-create policy schedule_delete on public.schedule_entries for delete to authenticated
-  using (not public.is_backup() and (public.is_admin() or public.is_lead_of(team_id)
-    or (team_id is null and public.is_lead_anywhere())));
+
+-- The client only soft-deletes (deleted_at); codes stay claimed, so there is no hard delete.
+revoke delete on public.new_stories, public.schedule_entries from authenticated;
 
 -- Team notes: the team (and admin / backup) reads; the lead or admin writes.
 create policy team_notes_select on public.team_notes for select to authenticated
@@ -372,7 +370,7 @@ begin
   perform set_config('app.rpc', 'on', true);
   insert into public.new_stories (team_id, code, link, gdrive, days, month_dates, from_schedule_id, chain_id)
   values (v_team, coalesce(v_r.code, ''), coalesce(v_r.link, ''), coalesce(v_r.gdrive, ''),
-          coalesce(v_r.days, '{}'), coalesce(v_r.month_dates, '{}'), p_schedule, v_sched.chain_id)
+          coalesce(nullif(v_r.days, '{}'), '{ไม่ระบุวัน}'), coalesce(v_r.month_dates, '{}'), p_schedule, v_sched.chain_id)
   returning id into v_id;
   perform set_config('app.chain_ok', '', true);
   update public.schedule_entries set sent_to_new = true where id = p_schedule;
