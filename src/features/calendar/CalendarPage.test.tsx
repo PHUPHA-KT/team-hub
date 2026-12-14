@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me } from '@/features/auth/useMe'
 import type { Story, StatusMap } from '@/features/work/types'
@@ -81,6 +81,9 @@ function setup(me: Me) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-14T14:00:00Z')) // Monday 21:00 in Bangkok: the Monday work day has begun
+  localStorage.clear()
   vi.clearAllMocks()
   storyState.stories = [s1, s2]
   storyState.statuses = {}
@@ -89,12 +92,100 @@ beforeEach(() => {
 })
 
 describe('CalendarPage', () => {
-  test('renders a card per member with the header counts and a chip per day', () => {
+  test('renders a row per member with the counts and a chip per day', () => {
     setup(lead)
-    expect(screen.getByText('สมชาย (2 เรื่อง · 3 ตอน/สัปดาห์)')).toBeTruthy()
+    expect(screen.getByText('สมชาย')).toBeTruthy()
+    expect(screen.getByText('2 เรื่อง · 3 ตอน/สัปดาห์')).toBeTruthy()
     expect(screen.getByTestId('chip-s1-จันทร์').textContent).toContain('7-1-เรื่องแรก')
     expect(screen.getByTestId('chip-s2-อังคาร').textContent).toContain('×2/สัปดาห์')
     expect(screen.getByTestId('chip-s2-ศุกร์')).toBeTruthy()
+  })
+
+  describe('modes', () => {
+    test('the toggle renders and defaults to the team grid', () => {
+      setup(lead)
+      expect(screen.getByRole('button', { name: 'ทั้งทีม' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'ของฉัน' })).toBeTruthy()
+    })
+
+    test('the toggle is hidden when me has no person', () => {
+      setup({ ...lead, person: null })
+      expect(screen.queryByRole('button', { name: 'ของฉัน' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('team-grid')).toBeTruthy()
+    })
+
+    test('switching to ของฉัน hides other people and persists the choice', async () => {
+      storyState.stories = [s1, { ...s2, id: 's3', code: '7-3', name: 'ของสมศรี', personId: 'p2', days: ['พุธ'] }]
+      const { user } = setup(lead)
+      expect(screen.getByTestId('chip-s3-พุธ')).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: 'ของฉัน' }))
+      expect(localStorage.getItem('teamhub.calendar.mode')).toBe('mine')
+      expect(screen.queryByTestId('team-grid')).not.toBeInTheDocument()
+      expect(screen.getByText('7-1 เรื่องแรก')).toBeTruthy()
+      expect(screen.queryByText(/ของสมศรี/)).not.toBeInTheDocument()
+    })
+
+    test('a stored mine choice is restored', () => {
+      localStorage.setItem('teamhub.calendar.mode', 'mine')
+      setup(lead)
+      expect(screen.queryByTestId('team-grid')).not.toBeInTheDocument()
+    })
+
+    test('a stored mine choice is ignored when me has no person', () => {
+      localStorage.setItem('teamhub.calendar.mode', 'mine')
+      setup({ ...lead, person: null })
+      expect(screen.getByTestId('team-grid')).toBeTruthy()
+    })
+  })
+
+  describe('team grid', () => {
+    test("today's header is marked and cells keep their test ids", () => {
+      setup(lead)
+      expect(screen.getByTestId('head-จันทร์').textContent).toBe('จ (วันนี้)')
+      expect(screen.getByTestId('head-อังคาร').textContent).toBe('อ')
+      expect(screen.getByTestId('cell-p2-พุธ')).toHaveAttribute('data-cell-person', 'p2')
+    })
+
+    test('the รวม row counts chips per day and ตามวันที่ is hidden when unused', () => {
+      setup(lead)
+      expect(screen.getByText('รวม')).toBeTruthy()
+      expect(screen.getByTestId('total-จันทร์').textContent).toBe('1')
+      expect(screen.getByTestId('total-อังคาร').textContent).toBe('1')
+      expect(screen.getByTestId('total-พุธ').textContent).toBe('0')
+      expect(screen.queryByTestId('head-ตามวันที่')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('head-ไม่ระบุวัน')).not.toBeInTheDocument()
+    })
+
+    test('ตามวันที่ shows when a story uses it', () => {
+      storyState.stories = [{ ...s1, days: ['ตามวันที่'], monthDates: [8] }]
+      setup(lead)
+      expect(screen.getByTestId('head-ตามวันที่')).toBeTruthy()
+    })
+  })
+
+  describe('my planner', () => {
+    beforeEach(() => localStorage.setItem('teamhub.calendar.mode', 'mine'))
+
+    test('starts with today then tomorrow and shows done/total and ว่าง', () => {
+      storyState.statuses = { s1: { จันทร์: 'done' } }
+      const { container } = setup(lead)
+      const cards = container.querySelectorAll('section[data-testid^="mine-"]')
+      expect(cards).toHaveLength(7)
+      expect(cards[0]!.textContent).toContain('วันนี้ · วันจันทร์')
+      expect(cards[0]!.textContent).toContain('1/1 ทำแล้ว')
+      expect(cards[1]!.textContent).toContain('พรุ่งนี้ · วันอังคาร')
+      expect(cards[1]!.textContent).toContain('1 เรื่อง')
+      expect(within(screen.getByTestId('mine-พุธ')).getByText('ว่าง')).toBeTruthy()
+      expect(within(screen.getByTestId('mine-พุธ')).getByText('ไม่มีงาน')).toBeTruthy()
+    })
+
+    test('shows backlog and hides the tray', () => {
+      storyState.stories = [{ ...s1, backlog: [{ id: 'b1', ep: '3', epKey: '3', ownerPersonId: null }] }]
+      trayState.tray = [{ id: 'n1', code: '18-30', teamId: 't1', teamName: 'ทีม1', days: ['พุธ'], monthDates: [] }]
+      setup(lead)
+      expect(screen.getByText('ค้าง 1')).toBeTruthy()
+      expect(screen.queryByTestId('newchip-n1')).not.toBeInTheDocument()
+    })
   })
 
   test('a member sees no draggable chips', () => {
@@ -179,12 +270,9 @@ describe('CalendarPage', () => {
       expect(reassignStory).not.toHaveBeenCalled()
     })
 
-    test('dropping on จบแล้ว explains and opens nothing', async () => {
-      const { user } = setup(lead)
-      await user.click(screen.getByTestId('newchip-n1'))
-      await user.click(screen.getByTestId('cell-p1-จบแล้ว'))
-      expect(toastError).toHaveBeenCalledWith('วางในช่อง "จบแล้ว" ไม่ได้ — เลือกวันที่ลง')
-      expect(screen.queryByText(/^ย้ายเข้างานประจำ —/)).not.toBeInTheDocument()
+    test('the grid has no จบแล้ว column to drop on', () => {
+      setup(lead)
+      expect(screen.queryByTestId('cell-p1-จบแล้ว')).not.toBeInTheDocument()
     })
 
     test('a member does not see the tray chips', () => {

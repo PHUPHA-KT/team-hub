@@ -16,7 +16,7 @@ import { isLeadOf } from '@/lib/permissions'
 import { PERSON_COLORS, PERSON_UNASSIGNED } from '@/lib/work/colors'
 import { epLabel } from '@/lib/work/episodes'
 import { displayName, epOwner, isEffectivelyDropped, itemDays, pendingEpsByPerson, weekEpCount } from '@/lib/work/stories'
-import { DAY_ORDER, isPaused, thaiDateLabel } from '@/lib/work/time'
+import { DAY_ORDER, WEEKDAYS, isPaused, thaiDateLabel, workDay } from '@/lib/work/time'
 import { dayLabel, planMove } from './moveRules'
 import { useCalendarDrag, type ChipRef } from './useCalendarDrag'
 
@@ -28,6 +28,21 @@ export function CalendarPage() {
 }
 
 const UNASSIGNED = ''
+const MODE_KEY = 'teamhub.calendar.mode'
+type Mode = 'team' | 'mine'
+const SHORT_DAY: Partial<Record<DayName, string>> = {
+  จันทร์: 'จ', อังคาร: 'อ', พุธ: 'พ', พฤหัสบดี: 'พฤ', ศุกร์: 'ศ', เสาร์: 'ส', อาทิตย์: 'อา',
+}
+const GRID_DAYS = DAY_ORDER.filter((d) => d !== 'จบแล้ว')
+const shortDay = (d: DayName) => SHORT_DAY[d] ?? d
+
+function readMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'mine' ? 'mine' : 'team'
+  } catch {
+    return 'team'
+  }
+}
 const NEW_PREFIX = 'new:'
 const nameOfStory = (s: Story) => displayName(s) || s.code
 const chipText = (s: Story) => (s.code ? `${s.code}-${displayName(s)}` : displayName(s))
@@ -54,7 +69,17 @@ function CalendarView({ me }: { me: Me }) {
   const [editId, setEditId] = useState<string | null>(null)
   const [promoteAt, setPromoteAt] = useState<{ card: NewStory; personId: string; day: DayName } | null>(null)
   const [ask, setAsk] = useState<ReassignAsk | null>(null)
+  const [storedMode, setStoredMode] = useState<Mode>(readMode)
   const rootRef = useRef<HTMLDivElement>(null)
+  const mode: Mode = me.person ? storedMode : 'team'
+  function chooseMode(m: Mode) {
+    setStoredMode(m)
+    try {
+      localStorage.setItem(MODE_KEY, m)
+    } catch {
+      /* storage unavailable: the choice just won't persist */
+    }
+  }
 
   const seeAll = me.isAdmin || me.isBackup
   const myTeamIds = me.teams.map((t) => t.teamId)
@@ -157,9 +182,11 @@ function CalendarView({ me }: { me: Me }) {
     const byDate = s.monthDates.length > 0 && itemDays(s).includes('ตามวันที่')
     const pend = Object.entries(pendingEpsByPerson(s)).filter(([pid]) => pid !== s.personId)
     const isSel = selected?.id === s.id && selected.day === day
+    const done = statuses[s.id]?.[day] === 'done'
+    const cue = done ? 'border-l-[3px] border-l-emerald-500' : s.backlog.length > 0 ? 'border-l-[3px] border-l-destructive' : ''
     const title = movable
       ? `ลากหรือคลิกเพื่อย้ายวัน/ย้ายคน${multi ? ' (ย้ายเฉพาะวันนี้)' : ''} · ดับเบิลคลิกเพื่อแก้ไข${paused && s.pauseUntil ? ` · พักถึง ${thaiDateLabel(s.pauseUntil)}` : ''}`
-      : undefined
+      : chipText(s)
     return (
       <div
         key={`${s.id}:${day}`}
@@ -169,7 +196,7 @@ function CalendarView({ me }: { me: Me }) {
         data-draggable={movable ? 'true' : undefined}
         title={title}
         onDoubleClick={movable ? () => setEditId(s.id) : undefined}
-        className={`rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
+        className={`truncate rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
       >
         <span>{prefix}{paused ? '⏸ ' : ''}{chipText(s)}</span>
         {multi && <span className="ml-1 text-muted-foreground">×{weekEpCount(s)}/สัปดาห์</span>}
@@ -203,36 +230,110 @@ function CalendarView({ me }: { me: Me }) {
     )
   }
 
-  const renderCard = (pid: string, label: string, items: Story[], dropTarget: boolean) => {
-    const color = pid ? colorOf(pid) : PERSON_UNASSIGNED
-    return (
-      <section key={pid || 'none'} className="overflow-hidden rounded-lg border border-border bg-card">
-        <header className="px-3 py-1.5 text-sm font-semibold" style={{ background: color.bg, color: color.fg }}>
-          {label} ({items.length} เรื่อง · {items.reduce((n, s) => n + weekEpCount(s), 0)} ตอน/สัปดาห์)
-        </header>
-        <table className="w-full table-fixed text-sm">
-          <tbody>
-            {DAY_ORDER.map((day) => {
+  const today = workDay().weekday
+  const usesDay = (d: DayName) => stories.some((s) => itemDays(s).includes(d))
+  const gridDays = GRID_DAYS.filter((d) => (d !== 'ตามวันที่' && d !== 'ไม่ระบุวัน') || usesDay(d))
+  const rows = [
+    ...members.map((m) => ({ pid: m.personId, label: m.name, items: stories.filter((s) => s.personId === m.personId), dropTarget: true })),
+    ...(unassignedCard.length > 0 ? [{ pid: UNASSIGNED, label: '❔ ยังไม่ระบุคนทำ', items: unassignedCard, dropTarget: false }] : []),
+  ]
+  const cols = { gridTemplateColumns: `minmax(9rem,11rem) repeat(${gridDays.length}, minmax(7.5rem,1fr))` }
+  const todayTint = (d: DayName) => (d === today ? 'bg-primary/5' : '')
+
+  const renderTeamGrid = () => (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="grid min-w-max text-sm" style={cols} data-testid="team-grid">
+        <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">คน</div>
+        {gridDays.map((d) => (
+          <div
+            key={d}
+            data-testid={`head-${d}`}
+            className={`border-b border-l border-border px-2 py-2 text-center text-xs font-semibold ${d === today ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
+          >
+            {d === today ? `${shortDay(d)} (วันนี้)` : shortDay(d)}
+          </div>
+        ))}
+        {rows.map(({ pid, label, items, dropTarget }) => {
+          const color = pid ? colorOf(pid) : PERSON_UNASSIGNED
+          return [
+            <div key={`${pid || 'none'}:name`} className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2" style={{ borderLeft: `4px solid ${color.fg}` }}>
+              <div className="truncate font-semibold">{label}</div>
+              <div className="text-xs text-muted-foreground">{items.length} เรื่อง · {items.reduce((n, s) => n + weekEpCount(s), 0)} ตอน/สัปดาห์</div>
+            </div>,
+            ...gridDays.map((day) => {
               const here = items.filter((s) => itemDays(s).includes(day))
               return (
-                <tr key={day} className="border-t border-border align-top">
-                  <th scope="row" className="w-24 px-2 py-1 text-left text-xs font-medium text-muted-foreground">{dayLabel(day)}</th>
-                  <td
-                    data-testid={dropTarget ? `cell-${pid}-${day}` : undefined}
-                    data-cell-person={dropTarget ? pid : undefined}
-                    data-cell-day={dropTarget ? day : undefined}
-                    className={`min-h-8 p-1 ${selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
-                  >
-                    <div className="grid gap-1">
-                      {here.length === 0 ? <span className="text-muted-foreground">-</span> : here.map((s) => renderChip(s, day))}
-                    </div>
-                  </td>
-                </tr>
+                <div
+                  key={`${pid || 'none'}:${day}`}
+                  data-testid={dropTarget ? `cell-${pid}-${day}` : undefined}
+                  data-cell-person={dropTarget ? pid : undefined}
+                  data-cell-day={dropTarget ? day : undefined}
+                  className={`grid min-h-10 content-start gap-1 border-b border-l border-border p-1 ${todayTint(day)} ${selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
+                >
+                  {here.map((s) => renderChip(s, day))}
+                </div>
               )
-            })}
-          </tbody>
-        </table>
-      </section>
+            }),
+          ]
+        })}
+        <div className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-semibold">รวม</div>
+        {gridDays.map((day) => (
+          <div key={day} data-testid={`total-${day}`} className={`border-l border-border px-2 py-2 text-center text-xs font-semibold ${todayTint(day)}`}>
+            {rows.reduce((n, r) => n + r.items.filter((s) => itemDays(s).includes(day)).length, 0)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  const mine = me.person ? stories.filter((s) => s.personId === me.person!.id) : []
+  const renderMine = () => {
+    const ti = WEEKDAYS.indexOf(today)
+    const order: DayName[] = [
+      ...Array.from({ length: 7 }, (_, k) => WEEKDAYS[(ti + k) % 7]!),
+      ...(['ตามวันที่', 'ไม่ระบุวัน'] as DayName[]).filter((d) => mine.some((s) => itemDays(s).includes(d))),
+    ]
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {order.map((day, k) => {
+          const here = mine.filter((s) => itemDays(s).includes(day))
+          const full = dayLabel(day)
+          const title = k === 0 ? `วันนี้ · ${full}` : k === 1 ? `พรุ่งนี้ · ${full}` : full
+          const isToday = k === 0
+          const done = here.filter((s) => statuses[s.id]?.[day] === 'done').length
+          return (
+            <section key={day} data-testid={`mine-${day}`} className={`overflow-hidden rounded-lg border bg-card ${isToday ? 'border-primary' : 'border-border'}`}>
+              <header className={`flex items-center justify-between gap-2 px-3 py-1.5 text-sm font-semibold ${isToday ? 'bg-primary/10' : ''}`}>
+                <span>{title}</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {isToday ? `${done}/${here.length} ทำแล้ว` : here.length === 0 ? 'ว่าง' : `${here.length} เรื่อง`}
+                </span>
+              </header>
+              <div className="grid gap-1 p-2">
+                {here.length === 0 && <span className="text-sm text-muted-foreground">ไม่มีงาน</span>}
+                {here.map((s) => {
+                  const isDone = statuses[s.id]?.[day] === 'done'
+                  const dot = isDone ? 'bg-emerald-500' : s.backlog.length > 0 ? 'bg-destructive' : 'bg-muted-foreground/40'
+                  return (
+                    <div
+                      key={s.id}
+                      data-testid={`mine-row-${s.id}-${day}`}
+                      onDoubleClick={canMove(s) ? () => setEditId(s.id) : undefined}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <span className={`size-2 shrink-0 rounded-full ${dot}`} />
+                      <span className="min-w-0 flex-1 truncate" title={`${s.code} ${nameOfStory(s)}`}>
+                        {isPaused(s.pauseUntil) && '⏸ '}{s.code} {displayName(s)}
+                      </span>
+                      {s.backlog.length > 0 && <span className="shrink-0 text-xs text-destructive">ค้าง {s.backlog.length}</span>}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
     )
   }
 
@@ -242,15 +343,30 @@ function CalendarView({ me }: { me: Me }) {
 
   return (
     <div className="grid gap-4" ref={rootRef}>
-      <p className="text-sm text-muted-foreground">
+      {me.person && (
+        <div role="group" aria-label="มุมมองปฏิทิน" className="inline-flex w-fit rounded-lg border border-border p-0.5 text-sm">
+          {([['team', 'ทั้งทีม'], ['mine', 'ของฉัน']] as const).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => chooseMode(m)}
+              className={`rounded-md px-3 py-1 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {mode === 'team' && <p className="text-sm text-muted-foreground">
         ลากเรื่องไปวางช่องอื่น หรือคลิกเรื่องแล้วคลิกช่องที่จะย้ายไป (Esc ยกเลิก) · ดับเบิลคลิกเพื่อแก้ไข · มือถือแตะค้างแล้วลาก (ไม่รวมเรื่องที่ดรอป)
-      </p>
+      </p>}
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="rounded-full border border-border px-2 py-0.5">เรื่อง ×3/สัปดาห์ ลงหลายวันต่อสัปดาห์</span>
         <span className="rounded-full border border-border px-2 py-0.5">เรื่อง 📅 8·18·28 ลงตามวันที่ของเดือน</span>
       </div>
 
-      {(tray.length > 0 || newTray.length > 0) && (
+      {mode === 'team' && (tray.length > 0 || newTray.length > 0) && (
         <section className="grid gap-2 rounded-lg border border-dashed border-border p-3">
           <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่{tray.length > 0 && ' · ❔ ยังไม่ระบุคนทำ'} <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกงานประจำเพื่อแก้</span></p>
           <div className="flex flex-wrap gap-1">
@@ -260,10 +376,7 @@ function CalendarView({ me }: { me: Me }) {
         </section>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {members.map((m) => renderCard(m.personId, m.name, stories.filter((s) => s.personId === m.personId), true))}
-        {unassignedCard.length > 0 && renderCard(UNASSIGNED, '❔ ยังไม่ระบุคนทำ', unassignedCard, false)}
-      </div>
+      {mode === 'team' ? renderTeamGrid() : renderMine()}
 
       {editStory && !me.isBackup && (
         <StoryDialog story={editStory} teams={leadable} defaultTeamId={editStory.teamId} onClose={() => setEditId(null)} />
