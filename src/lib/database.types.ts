@@ -91,6 +91,64 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"new_stories": {
+                  Row: {
+                    "chain_id": string,"code": string,"code_keys": (string)[] | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"done_at": string | null,"from_schedule_id": string | null,"gdrive": string,"id": string,"legacy_id": string | null,"link": string,"month_dates": (number)[],"promoted_story_id": string | null,"split": Json | null,"team_id": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id": string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id"?: string,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "new_stories_from_schedule_id_fkey"
+      columns: ["from_schedule_id"]
+isOneToOne: false
+      referencedRelation: "schedule_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "new_stories_promoted_story_id_fkey"
+      columns: ["promoted_story_id"]
+isOneToOne: false
+      referencedRelation: "stories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "new_stories_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"new_story_ticks": {
+                  Row: {
+                    "new_story_id": string,"person_id": string,"ticked_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "new_story_id": string,"person_id": string,"ticked_at"?: string | null
+                  }
+                  Update: {
+                    "new_story_id"?: string,"person_id"?: string,"ticked_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "new_story_ticks_new_story_id_fkey"
+      columns: ["new_story_id"]
+isOneToOne: false
+      referencedRelation: "new_stories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "new_story_ticks_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"people": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"legacy_name": string | null,"name": string,"user_id": string | null
@@ -119,16 +177,42 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"stories": {
+                },"schedule_entries": {
                   Row: {
-                    "code": string,"coins_per_ep": number | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"dropped": string | null,"gdrive": string,"id": string,"last_ep": string | null,"lc_checked_at": string | null,"lc_checked_by": string | null,"lc_found": boolean,"lc_prev": Json | null,"legacy_id": string | null,"link": string,"month_dates": (number)[],"month_dates_since": string | null,"name": string,"orig_name": string,"pause_until": string | null,"person_id": string | null,"season_checked_at": string | null,"season_checked_by": string | null,"team_id": string,"updated_at": string | null
+                    "chain_id": string,"code": string,"code_keys": (string)[] | null,"created_at": string | null,"created_by": string | null,"deleted_at": string | null,"first_date": string | null,"id": string,"legacy_id": string | null,"link": string,"note": string,"open_date": string | null,"person_id": string | null,"sent_to_new": boolean,"status": Database["public"]['Enums']["schedule_status"],"team_id": string | null,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "code"?: string,"coins_per_ep"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dropped"?: string | null,"gdrive"?: string,"id"?: string,"last_ep"?: string | null,"lc_checked_at"?: string | null,"lc_checked_by"?: string | null,"lc_found"?: boolean,"lc_prev"?: Json | null,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"month_dates_since"?: string | null,"name"?: string,"orig_name"?: string,"pause_until"?: string | null,"person_id"?: string | null,"season_checked_at"?: string | null,"season_checked_by"?: string | null,"team_id": string,"updated_at"?: string | null
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"deleted_at"?: string | null,"first_date"?: string | null,"id"?: string,"legacy_id"?: string | null,"link"?: string,"note"?: string,"open_date"?: string | null,"person_id"?: string | null,"sent_to_new"?: boolean,"status"?: Database["public"]['Enums']["schedule_status"],"team_id"?: string | null,"updated_at"?: string | null
                   }
                   Update: {
-                    "code"?: string,"coins_per_ep"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dropped"?: string | null,"gdrive"?: string,"id"?: string,"last_ep"?: string | null,"lc_checked_at"?: string | null,"lc_checked_by"?: string | null,"lc_found"?: boolean,"lc_prev"?: Json | null,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"month_dates_since"?: string | null,"name"?: string,"orig_name"?: string,"pause_until"?: string | null,"person_id"?: string | null,"season_checked_at"?: string | null,"season_checked_by"?: string | null,"team_id"?: string,"updated_at"?: string | null
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"deleted_at"?: string | null,"first_date"?: string | null,"id"?: string,"legacy_id"?: string | null,"link"?: string,"note"?: string,"open_date"?: string | null,"person_id"?: string | null,"sent_to_new"?: boolean,"status"?: Database["public"]['Enums']["schedule_status"],"team_id"?: string | null,"updated_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "schedule_entries_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "schedule_entries_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: false
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"stories": {
+                  Row: {
+                    "chain_id": string,"code": string,"code_keys": (string)[] | null,"coins_per_ep": number | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"dropped": string | null,"gdrive": string,"id": string,"last_ep": string | null,"lc_checked_at": string | null,"lc_checked_by": string | null,"lc_found": boolean,"lc_prev": Json | null,"legacy_id": string | null,"link": string,"month_dates": (number)[],"month_dates_since": string | null,"name": string,"orig_name": string,"pause_until": string | null,"person_id": string | null,"season_checked_at": string | null,"season_checked_by": string | null,"team_id": string,"updated_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"coins_per_ep"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dropped"?: string | null,"gdrive"?: string,"id"?: string,"last_ep"?: string | null,"lc_checked_at"?: string | null,"lc_checked_by"?: string | null,"lc_found"?: boolean,"lc_prev"?: Json | null,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"month_dates_since"?: string | null,"name"?: string,"orig_name"?: string,"pause_until"?: string | null,"person_id"?: string | null,"season_checked_at"?: string | null,"season_checked_by"?: string | null,"team_id": string,"updated_at"?: string | null
+                  }
+                  Update: {
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"coins_per_ep"?: number | null,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dropped"?: string | null,"gdrive"?: string,"id"?: string,"last_ep"?: string | null,"lc_checked_at"?: string | null,"lc_checked_by"?: string | null,"lc_found"?: boolean,"lc_prev"?: Json | null,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"month_dates_since"?: string | null,"name"?: string,"orig_name"?: string,"pause_until"?: string | null,"person_id"?: string | null,"season_checked_at"?: string | null,"season_checked_by"?: string | null,"team_id"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -203,6 +287,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_notes": {
+                  Row: {
+                    "team_id": string,"text": string,"updated_at": string | null,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "team_id": string,"text"?: string,"updated_at"?: string | null,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "team_id"?: string,"text"?: string,"updated_at"?: string | null,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_notes_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: true
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"teams": {
                   Row: {
                     "created_at": string,"deleted_at": string | null,"id": string,"legacy_id": string | null,"name": string,"sort": number,"split_last": string | null,"split_next": number,"split_rotate": (string)[]
@@ -254,11 +358,17 @@ isOneToOne: false
 "assert_can_work":
 { Args: { "p_story": string }; Returns: string
                            },
+"assert_can_work_new":
+{ Args: { "p_id": string }; Returns: string
+                           },
 "bump_last_ep":
 { Args: { "p_ep": string,"p_story": string }; Returns: undefined
                            },
 "can_lead_story":
 { Args: { "p_story": string }; Returns: boolean
+                           },
+"can_read_new_story":
+{ Args: { "p_id": string }; Returns: boolean
                            },
 "can_read_story":
 { Args: { "p_story": string }; Returns: boolean
@@ -266,8 +376,19 @@ isOneToOne: false
 "can_work_on":
 { Args: { "p_story": string }; Returns: boolean
                            },
+"can_work_on_new":
+{ Args: { "p_id": string }; Returns: boolean
+                           },
 "clear_backlog":
 { Args: { "p_story": string }; Returns: undefined
+                           },
+"code_conflicts":
+{ Args: { "p_chain"?: string,"p_code": string }; Returns: {
+              "code": string,"kind": string,"team_name": string
+            }[]
+                           },
+"code_keys":
+{ Args: { "p_code": string }; Returns: (string)[]
                            },
 "finish_backlog":
 { Args: { "p_ep": string }; Returns: undefined
@@ -311,11 +432,33 @@ isOneToOne: false
 "my_person_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"new_story_from_schedule":
+{ Args: { "p_new": Json,"p_schedule": string }; Returns: string
+                           },
+"new_story_tray":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "code": string,"days": (string)[],"id": string,"month_dates": (number)[],"team_id": string,"team_name": string
+            }[]
+                           },
+"next_serials":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "max_serial": number,"reserved": (number)[],"series": string
+            }[]
+                           },
 "norm_ep":
 { Args: { "p_ep": string }; Returns: string
                            },
+"promote_new_story":
+{ Args: { "p_id": string,"p_story": Json }; Returns: string
+                           },
 "remove_backlog":
 { Args: { "p_ep": string }; Returns: undefined
+                           },
+"save_split":
+{ Args: { "p_from": number,"p_id": string,"p_order": (string)[],"p_to": number }; Returns: undefined
+                           },
+"schedule_mark":
+{ Args: { "p_id": string,"p_status": Database["public"]['Enums']["schedule_status"] }; Returns: undefined
                            },
 "season_check":
 { Args: { "p_story": string }; Returns: undefined
@@ -323,11 +466,17 @@ isOneToOne: false
 "set_last_ep":
 { Args: { "p_last_ep": string,"p_story": string }; Returns: undefined
                            },
+"set_new_story_tick":
+{ Args: { "p_id": string,"p_on": boolean,"p_person": string }; Returns: string
+                           },
 "set_story_links":
 { Args: { "p_gdrive": string,"p_link": string,"p_story": string }; Returns: undefined
                            },
 "set_story_status":
 { Args: { "p_key": string,"p_status": string,"p_story": string }; Returns: undefined
+                           },
+"split_rotation":
+{ Args: { "p_team": string }; Returns: (string)[]
                            },
 "team_role":
 { Args: { "p_team": string }; Returns: string
@@ -347,7 +496,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            [_ in never]: never
+            "schedule_status": "planned"|"preparing"|"firstout"|"opened"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -467,7 +616,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            
+            "schedule_status": ["planned", "preparing", "firstout", "opened"]
           }
         }
 } as const
