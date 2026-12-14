@@ -29,7 +29,7 @@ export interface ChartBar {
 
 export const expenseMonthKey = (e: Pick<Expense, 'date'>): string => (e.date ? e.date.slice(0, 7) : UNDATED)
 
-export const isCleared = (m: MonthTotals): boolean => m.reimbursed >= m.total
+export const isCleared = (m: MonthTotals): boolean => m.total > 0 && m.reimbursed >= m.total
 
 export function summarizeExpenses(list: Expense[]): ExpenseSummary {
   let grandTotal = 0

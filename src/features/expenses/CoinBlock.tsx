@@ -9,7 +9,7 @@ import { useStories } from '@/features/work/api'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
 import { coinStats, teamCoinCost } from '@/lib/money/coins'
 import { fmtNum, money, monthLabel, rateLabel } from '@/lib/money/format'
-import { isLeadOf } from '@/lib/permissions'
+import { canRestoreTeamRow, isLeadOf } from '@/lib/permissions'
 import { CoinUseDialog } from './CoinUseDialog'
 
 const NOTE = 'นับตั้งแต่เริ่มใส่จำนวนเหรียญ · ใส่ตอนค้าง 1 ตอน = ใช้เหรียญตามเว็บ (Ridi 300 · Toptoon 3 · Mr.Blue 300 · Lezhin ตั้งรายเรื่อง ค่าเริ่มต้น 3) · คงเหลือไม่ตรงกับในแอป = มีตอนที่ลืมใส่'
@@ -35,6 +35,7 @@ export function CoinBlock({ month }: { month: string }) {
   const codeOf = new Map(stories.map((s) => [s.id, s.code]))
 
   const visible = teams.filter((t) => isLeadOf(me, t.id))
+  const writable = teams.filter((t) => canRestoreTeamRow(me, t.id))
   const known = new Set(teams.map((t) => t.id))
   const extra = [...new Set(rows.map((u) => u.teamId))].filter((id) => !known.has(id))
   const cards = [...visible.map((t) => ({ id: t.id, name: t.name })), ...extra.map((id) => ({ id, name: 'ทีม?' }))]
@@ -51,7 +52,7 @@ export function CoinBlock({ month }: { month: string }) {
     <section className="grid gap-3 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">🪙 เหรียญ — แยกตามทีม</h2>
-        {visible.length > 0 && (
+        {writable.length > 0 && (
           <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setDlg(true)}>+ ใช้เหรียญ (ใส่เอง)</Button>
         )}
       </div>
@@ -140,7 +141,7 @@ export function CoinBlock({ month }: { month: string }) {
                       <td className="px-2 py-1 text-right">{fmtNum(u.coins)}</td>
                       <td className="px-2 py-1">{u.byName || '—'}</td>
                       <td className="px-2 py-1">
-                        {isLeadOf(me, u.teamId) && (
+                        {canRestoreTeamRow(me, u.teamId) && (
                           <Button type="button" size="sm" variant="ghost" title="ลบรายการนี้ (บันทึกผิด)" aria-label="ลบรายการนี้" onClick={() => void remove(u)}>✕</Button>
                         )}
                       </td>
@@ -153,7 +154,7 @@ export function CoinBlock({ month }: { month: string }) {
         ))}
       </div>
 
-      {dlg && <CoinUseDialog teams={visible} platforms={platforms} onClose={() => setDlg(false)} />}
+      {dlg && <CoinUseDialog teams={writable} platforms={platforms} onClose={() => setDlg(false)} />}
     </section>
   )
 }

@@ -41,4 +41,9 @@ describe('bangkok month', () => {
     vi.setSystemTime(new Date('2026-02-28T17:30:00Z'))
     expect(bangkokMonthKey()).toBe('2026-03')
   })
+  test('still the old month at 23:30 Bangkok on the last day', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-02-28T16:30:00Z')
+    expect(bangkokMonthKey()).toBe('2026-02')
+  })
 })

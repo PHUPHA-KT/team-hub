@@ -30,6 +30,7 @@ describe('expenses', () => {
   test('isCleared', () => {
     expect(isCleared({ total: 100, reimbursed: 100 })).toBe(true)
     expect(isCleared({ total: 100, reimbursed: 50 })).toBe(false)
+    expect(isCleared({ total: 0, reimbursed: 0 })).toBe(false)
   })
   test('chartBars last 12, relative to shown max, min 3%', () => {
     const months = Array.from({ length: 14 }, (_, i) => {

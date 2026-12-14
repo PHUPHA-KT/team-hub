@@ -91,6 +91,12 @@ describe('ExpensesPage', () => {
     expect(bodyRows()).toHaveLength(1)
   })
 
+  test('an invalid ?m= (month 13) falls back to all months', () => {
+    setup('/expenses?m=2026-13')
+    expect(bodyRows().length).toBeGreaterThan(1)
+    expect(screen.queryByText('ไม่มีรายการในเดือนที่เลือก')).toBeNull()
+  })
+
   test('month tick calls setReimbursed with the month ids', async () => {
     setup('/expenses?m=2026-01')
     await userEvent.click(screen.getByRole('button', { name: '✅ ติ๊กเคลียร์ทั้งเดือน' }))

@@ -50,7 +50,7 @@ function ExpensesView({ me }: { me: Me }) {
   const monthKeys = summary.byMonth[UNDATED] ? [...months, UNDATED] : months
   const raw = params.get('m') ?? 'all'
   // A month with no rows left (e.g. after deleting its last row) stays selectable from the URL.
-  const filter = monthKeys.includes(raw) || /^\d{4}-\d{2}$/.test(raw) ? raw : 'all'
+  const filter = monthKeys.includes(raw) || /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : 'all'
   const optionKeys = filter !== 'all' && !monthKeys.includes(filter) ? [filter, ...monthKeys] : monthKeys
 
   function setMonth(m: string) {

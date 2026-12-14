@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { CoinPlatform, CoinUse, Expense } from '@/features/money/types'
-import { coinStats, normPlatform, platformKeyOf, storyCoinCost, teamCoinCost } from '@/lib/money/coins'
+import { coinStats, normalizeHost, normPlatform, platformKeyOf, storyCoinCost, teamCoinCost } from '@/lib/money/coins'
 
 const P = (key: string, label: string): CoinPlatform => ({ key, label, host: '', perEp: 0, unit: '', packs: [], sort: 0 })
 const platforms = [P('ridi', 'Ridi'), P('lezhin', 'Lezhin'), P('toptoon', 'Toptoon'), P('mrblue', 'Mr.Blue')]
@@ -51,5 +51,14 @@ describe('coins', () => {
     expect(m.get('s1')!.coins).toBe(600)
     expect(m.get('s1')!.baht).toBeCloseTo(21, 10)
     expect(m.get('s1')!.teamId).toBe('t1')
+  })
+})
+
+describe('normalizeHost', () => {
+  test('strips scheme, www, port, path, query and case', () => {
+    expect(normalizeHost('  https://www.RidiBooks.com/books/1?a=b#c ')).toBe('ridibooks.com')
+    expect(normalizeHost('lezhin.com:8080/x')).toBe('lezhin.com')
+    expect(normalizeHost('www.toptoon.com')).toBe('toptoon.com')
+    expect(normalizeHost('   ')).toBe('')
   })
 })

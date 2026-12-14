@@ -98,7 +98,7 @@ export function findHeader(rows: unknown[][]): Header | null {
     const amount = pick(cells, 'รายได้')
     if (code < 0 || amount < 0) continue
     const month = pick(cells, 'เดือน')
-    return { row: r, code, amount, month: month >= 0 ? month : null }
+    return { row: r, code, amount, month: month >= 0 && month !== code && month !== amount ? month : null }
   }
   return null
 }

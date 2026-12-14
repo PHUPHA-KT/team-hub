@@ -124,6 +124,14 @@ describe('CoinBlock', () => {
     expect(toast.success).toHaveBeenCalledWith('ลบแล้ว — กู้คืนได้ในถังขยะ')
   })
 
+  test('a backup who leads a team gets no delete and no manual-usage button', async () => {
+    state.me = meOf({ role: 'lead', isBackup: true })
+    setup()
+    expect(screen.queryByRole('button', { name: '+ ใช้เหรียญ (ใส่เอง)' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /รายการใช้/ }))
+    expect(screen.queryAllByTitle('ลบรายการนี้ (บันทึกผิด)')).toHaveLength(0)
+  })
+
   test('admin sees delete on every row', async () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (3)' }))

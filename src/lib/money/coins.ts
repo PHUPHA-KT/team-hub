@@ -72,3 +72,10 @@ export function storyCoinCost(rows: CoinUse[], stats: CoinStats): Map<string, St
   }
   return out
 }
+
+/** Platform host as typed by an admin -> bare host: no scheme, www., port, path, query or hash. */
+export function normalizeHost(raw: string): string {
+  let v = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+  v = (v.split(/[/?#]/)[0] ?? '').split(':')[0] ?? ''
+  return v.replace(/^www\./, '').trim()
+}

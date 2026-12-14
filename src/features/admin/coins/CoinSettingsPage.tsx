@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useMe } from '@/features/auth/useMe'
 import { saveCoinPlatform, useCoinPlatforms } from '@/features/money/api'
 import type { CoinPlatform } from '@/features/money/types'
+import { normalizeHost } from '@/lib/money/coins'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -49,7 +50,7 @@ function CoinCard({ platform, isNew, taken, sort, onSaved }: {
       {
         key: isNew ? key : platform!.key,
         label: label.trim(),
-        host: host.trim(),
+        host: normalizeHost(host),
         perEp: per,
         unit: unit.trim(),
         packs: packs.map((p) => ({ coins: Number(p.coins), baht: p.baht.trim() === '' ? null : Number(p.baht), note: p.note })),

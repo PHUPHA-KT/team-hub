@@ -29,6 +29,10 @@ describe('cellMonth', () => {
 })
 
 describe('findHeader', () => {
+  test('a month word inside the amount header is not a month column', () => {
+    expect(findHeader([['รหัส', 'รายได้เดือนนี้']])).toEqual({ row: 0, code: 0, amount: 1, month: null })
+  })
+
   test('skips title rows, prefers exact match', () => {
     const rows = [['รายงาน'], [], ['เดือน', 'รายได้สุทธิ', 'รหัส', ' รายได้ ']]
     expect(findHeader(rows)).toEqual({ row: 2, code: 2, amount: 3, month: 0 })
