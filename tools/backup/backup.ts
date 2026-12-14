@@ -42,7 +42,8 @@ export async function runBackup(env: BackupEnv, io: BackupIo): Promise<number> {
 
     const dump = await dumpAll(client)
     const counts = Object.fromEntries(Object.entries(dump.tables).map(([t, rows]) => [t, rows.length]))
-    if (Object.keys(counts).length === 0) throw new Error('no tables dumped')
+    // coin_platforms is seeded, so 0 rows means RLS hid everything (account not flagged backup)
+    if (!counts.coin_platforms) throw new Error('backup อ่านข้อมูลไม่ได้ (บัญชีนี้ยังไม่ได้ตั้งเป็น backup?)')
 
     const date = bkkToday(io.now())
     const base = posix.join(BACKUP_REPO_DIR!, 'team-hub')

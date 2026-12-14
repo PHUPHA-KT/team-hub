@@ -11,7 +11,7 @@ const ENV = {
   BACKUP_REPO_DIR: '/repo',
 }
 
-function setup(opts: { loginError?: boolean; failTable?: string; now?: string } = {}) {
+function setup(opts: { empty?: boolean; loginError?: boolean; failTable?: string; now?: string } = {}) {
   const files: Record<string, string> = { '/repo/team-hub/latest.json': 'OLD' }
   const writes: string[] = []
   const rpcs: { fn: string; args: unknown }[] = []
@@ -29,7 +29,7 @@ function setup(opts: { loginError?: boolean; failTable?: string; now?: string } 
           Promise.resolve(
             table === opts.failTable
               ? { data: null, error: { message: 'boom' } }
-              : { data: table === 'stories' ? [{ id: 1 }, { id: 2 }] : [], error: null },
+              : { data: opts.empty ? [] : table === 'stories' ? [{ id: 1 }, { id: 2 }] : table === 'coin_platforms' ? [{ key: 'a' }] : [], error: null },
           ),
       }
       return q
@@ -81,6 +81,15 @@ describe('runBackup', () => {
     expect(t.files['/repo/team-hub/latest.json']).toBe('OLD')
     expect(t.writes).toHaveLength(0)
     expect(t.rpcs).toHaveLength(0)
+  })
+
+  it('empty dump (RLS hides everything): exit 1, nothing written, no rpc', async () => {
+    const t = setup({ empty: true })
+    expect(await runBackup(ENV, t.io)).toBe(1)
+    expect(t.writes).toHaveLength(0)
+    expect(t.rpcs).toHaveLength(0)
+    expect(t.files['/repo/team-hub/latest.json']).toBe('OLD')
+    expect(t.out.join('\n')).toContain('FAIL backup อ่านข้อมูลไม่ได้')
   })
 
   it('missing env: exit 1', async () => {
