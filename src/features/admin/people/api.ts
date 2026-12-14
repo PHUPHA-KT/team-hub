@@ -63,8 +63,11 @@ export async function createPerson(name: string): Promise<boolean> {
 }
 
 export async function renamePerson(id: string, name: string): Promise<boolean> {
-  const { error } = await supabase.from('people').update({ name: name.trim() }).eq('id', id)
-  return error ? fail(error, true) : done()
+  const { data, error } = await supabase.from('people').update({ name: name.trim() }).eq('id', id).select('id')
+  if (error) return fail(error, true)
+  // RLS filters rows it won't let us touch without raising, so an empty result means nothing changed.
+  if (!data || data.length === 0) return fail({ message: 'แก้ได้เฉพาะแอดมิน' })
+  return done()
 }
 
 export async function softDeletePerson(id: string): Promise<boolean> {
@@ -78,8 +81,10 @@ export async function addMember(teamId: string, personId: string, role: Role): P
 }
 
 export async function removeMember(teamId: string, personId: string): Promise<boolean> {
-  const { error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('person_id', personId)
-  return error ? fail(error) : done()
+  const { data, error } = await supabase.from('team_members').delete().eq('team_id', teamId).eq('person_id', personId).select('person_id')
+  if (error) return fail(error)
+  if (!data || data.length === 0) return fail({ message: 'เฉพาะแอดมิน' })
+  return done()
 }
 
 /** Admin only (server enforces). */

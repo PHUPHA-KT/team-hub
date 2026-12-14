@@ -103,6 +103,29 @@ function AddToTeamDialog({ me, people, teams, onClose }: {
   )
 }
 
+function ConfirmRemove({ target, onClose }: { target: { person: PersonRow; teamId: string; teamName: string }; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  async function go() {
+    setBusy(true)
+    const ok = await removeMember(target.teamId, target.person.id)
+    setBusy(false)
+    if (ok) onClose()
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>เอา {target.person.name} ออกจาก{target.teamName}?</DialogTitle>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>ยกเลิก</Button>
+          <Button variant="destructive" onClick={go} disabled={busy}>เอาออก</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ConfirmDelete({ person, onClose }: { person: PersonRow; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   async function go() {
@@ -133,6 +156,7 @@ export function PeoplePage() {
   const [filter, setFilter] = useState('')
   const [dialog, setDialog] = useState<'new' | 'add' | PersonRow | null>(null)
   const [deleting, setDeleting] = useState<PersonRow | null>(null)
+  const [removing, setRemoving] = useState<{ person: PersonRow; teamId: string; teamName: string } | null>(null)
 
   if (!me) return null
   if (isLoading) return <p className="text-muted-foreground">กำลังโหลด…</p>
@@ -199,12 +223,12 @@ export function PeoplePage() {
                       ) : (
                         <Badge variant={t.role === 'lead' ? 'default' : 'secondary'}>{roleLabel(t.role)}</Badge>
                       )}
-                      {isLeadOf(me, t.teamId) && (
+                      {(me.isAdmin || (isLeadOf(me, t.teamId) && (t.role === 'member' || p.id === me.person?.id))) && (
                         <Button
                           variant="ghost"
                           size="sm"
                           aria-label={`เอา ${p.name} ออกจาก${t.teamName}`}
-                          onClick={() => void removeMember(t.teamId, p.id)}
+                          onClick={() => setRemoving({ person: p, teamId: t.teamId, teamName: t.teamName })}
                         >
                           ✕
                         </Button>
@@ -228,6 +252,7 @@ export function PeoplePage() {
       {dialog === 'new' && <NameDialog person={null} onClose={() => setDialog(null)} />}
       {dialog === 'add' && <AddToTeamDialog me={me} people={people} teams={ledTeams} onClose={() => setDialog(null)} />}
       {dialog && typeof dialog === 'object' && <NameDialog person={dialog} onClose={() => setDialog(null)} />}
+      {removing && <ConfirmRemove target={removing} onClose={() => setRemoving(null)} />}
       {deleting && <ConfirmDelete person={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )

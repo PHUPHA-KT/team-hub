@@ -12,12 +12,15 @@ const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success: vi.fn() } }))
 
 const inserts: { table: string; payload: Record<string, unknown> }[] = []
+const updates: Record<string, unknown>[] = []
+const deletes: [string, string][] = []
 const writeResult = { error: null as { message: string; code?: string } | null }
 
 const peopleRows = [
   { id: 'p1', name: 'สมชาย', user_id: 'u1', deleted_at: null, team_members: [{ role: 'lead', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
   { id: 'p3', name: 'สมศรี', user_id: null, deleted_at: null, team_members: [{ role: 'member', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
   { id: 'p2', name: 'สมหญิง', user_id: 'u2', deleted_at: null, team_members: [{ role: 'lead', team_id: 't2', teams: { name: 'ทีม2', deleted_at: null } }] },
+  { id: 'p5', name: 'หัวหน้าร่วม', user_id: 'u5', deleted_at: null, team_members: [{ role: 'lead', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
   { id: 'p9', name: 'คนว่าง', user_id: null, deleted_at: null, team_members: [] },
 ]
 const teamRows = [
@@ -34,11 +37,28 @@ vi.mock('@/lib/supabase', () => ({
         inserts.push({ table, payload })
         return Promise.resolve(writeResult)
       },
-      update: () => ({ eq: () => Promise.resolve(writeResult) }),
-      delete: () => ({ eq: () => ({ eq: () => Promise.resolve(writeResult) }) }),
+      update: (payload: Record<string, unknown>) => ({
+        eq: () => {
+          updates.push(payload)
+          return {
+            then: (a: (v: unknown) => unknown, b?: (e: unknown) => unknown) => Promise.resolve(writeResult).then(a, b),
+            select: () => Promise.resolve({ error: writeResult.error, data: writeResult.error ? null : selectData.rows }),
+          }
+        },
+      }),
+      delete: () => ({
+        eq: (_c: string, team: string) => ({
+          eq: (_d: string, person: string) => {
+            deletes.push([team, person])
+            return { select: () => Promise.resolve({ error: writeResult.error, data: writeResult.error ? null : selectData.rows }) }
+          },
+        }),
+      }),
     }),
   },
 }))
+
+const selectData = { rows: [{}] as unknown[] }
 
 const base: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }
 const admin: Me = { ...base, isAdmin: true }
@@ -55,6 +75,9 @@ function renderPage() {
 beforeEach(() => {
   toastError.mockClear()
   inserts.length = 0
+  updates.length = 0
+  deletes.length = 0
+  selectData.rows = [{}]
   writeResult.error = null
 })
 
@@ -108,7 +131,7 @@ describe('PeoplePage', () => {
     meState.data = admin
     renderPage()
     await screen.findByText('คนว่าง')
-    expect(screen.getAllByLabelText(/บทบาทของ/).length).toBe(3)
+    expect(screen.getAllByLabelText(/บทบาทของ/).length).toBe(4)
   })
 
   test('admin sees move note; lead sees no delete', async () => {
@@ -122,5 +145,58 @@ describe('PeoplePage', () => {
     renderPage()
     await screen.findByText('คนว่าง')
     expect(screen.queryByRole('button', { name: 'ลบคน' })).toBeNull()
+  })
+
+  test('lead sees remove only on member rows and own row, not other leads', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    expect(screen.getByRole('button', { name: 'เอา สมศรี ออกจากทีม1' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'เอา สมชาย ออกจากทีม1' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'เอา หัวหน้าร่วม ออกจากทีม1' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'เอา สมหญิง ออกจากทีม2' })).toBeNull()
+  })
+
+  test('lead sees rename only for people in own team', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const row = (n: string) => screen.getByText(n).closest('tr') as HTMLElement
+    expect(within(row('สมศรี')).getByRole('button', { name: 'แก้ชื่อ' })).toBeTruthy()
+    expect(within(row('สมหญิง')).queryByRole('button', { name: 'แก้ชื่อ' })).toBeNull()
+  })
+
+  test('admin soft-delete sends deleted_at', async () => {
+    meState.data = admin
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'ลบคน' }))
+    await user.click(await screen.findByRole('button', { name: 'ยืนยันลบ' }))
+    await waitFor(() => expect(updates).toHaveLength(1))
+    expect(typeof updates[0].deleted_at).toBe('string')
+  })
+
+  test('remove asks for confirmation before deleting', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'เอา สมศรี ออกจากทีม1' }))
+    expect(deletes).toHaveLength(0)
+    expect(await screen.findByText('เอา สมศรี ออกจากทีม1?')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'เอาออก' }))
+    await waitFor(() => expect(deletes).toEqual([['t1', 'p3']]))
+  })
+
+  test('remove that RLS filters to zero rows toasts instead of succeeding', async () => {
+    meState.data = lead1
+    selectData.rows = []
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'เอา สมศรี ออกจากทีม1' }))
+    await user.click(await screen.findByRole('button', { name: 'เอาออก' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('เฉพาะแอดมิน'))
   })
 })
