@@ -18,6 +18,7 @@ import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { AllStoriesPage } from '@/features/all/AllStoriesPage'
 import { TodayPage } from '@/features/today/TodayPage'
 import { NewStoriesPage } from '@/features/newstory/NewStoriesPage'
+import { SchedulePage } from '@/features/schedule/SchedulePage'
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
 
@@ -38,6 +39,7 @@ export default function App() {
               <Route path="all" element={<AllStoriesPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="new" element={<NewStoriesPage />} />
+              <Route path="schedule" element={<SchedulePage />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="teams" replace />} />
                 <Route path="teams" element={<TeamsPage />} />

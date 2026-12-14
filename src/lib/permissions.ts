@@ -17,6 +17,11 @@ const leadOfAny = (me: Me) => me.teams.some((t) => t.role === 'lead')
 export function isLeadOf(me: Me, teamId: string): boolean {
   return me.isAdmin || me.teams.some((t) => t.teamId === teamId && t.role === 'lead')
 }
+/** Mirrors schedule_entries RLS: admin, lead of the entry's team, or any lead when it has no team. Backup never writes. */
+export function canWriteSchedule(me: Me, teamId: string | null): boolean {
+  if (me.isBackup) return false
+  return me.isAdmin || (teamId === null ? leadOfAny(me) : isLeadOf(me, teamId))
+}
 export function canSeeMoney(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)
 }
