@@ -10,13 +10,13 @@ export interface Prefs {
 
 const DEFAULTS: Prefs = { theme: 'dark', viewTeamId: null, autoToday: true }
 
-export function usePrefs(): { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => Promise<void> } {
+export function usePrefs(): { prefs: Prefs; isLoaded: boolean; setPrefs: (p: Partial<Prefs>) => Promise<void> } {
   const { session } = useSession()
   const userId = session?.user.id
   const qc = useQueryClient()
   const key = ['prefs', userId]
 
-  const { data } = useQuery({
+  const { data, isSuccess, isError } = useQuery({
     queryKey: key,
     enabled: !!userId,
     queryFn: async (): Promise<Prefs> => {
@@ -52,5 +52,6 @@ export function usePrefs(): { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => Pro
     }
   }
 
-  return { prefs, setPrefs }
+  // True once the saved prefs (or a failure) have settled; before that `prefs` is just DEFAULTS.
+  return { prefs, isLoaded: isSuccess || isError, setPrefs }
 }

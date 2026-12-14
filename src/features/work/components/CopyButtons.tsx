@@ -10,10 +10,12 @@ type Field = 'link' | 'name'
 const btn = 'inline-flex size-7 items-center justify-center rounded-md border border-border text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40'
 
 export function CopyButtons({ story, rowDay }: { story: Pick<Story, 'id' | 'code' | 'name' | 'origName' | 'link'>; rowDay: DayName }) {
-  const [done, setDone] = useState<Record<Field, boolean>>(() => ({
+  const [, rerender] = useState(0)
+  // Read storage on every render so the mark clears after the Monday 20:00 rollover.
+  const done: Record<Field, boolean> = {
     link: isCopied(story.id, 'link', rowDay),
     name: isCopied(story.id, 'name', rowDay),
-  }))
+  }
 
   async function copy(field: Field, text: string, okMsg: string, emptyMsg: string) {
     if (!text) {
@@ -27,7 +29,7 @@ export function CopyButtons({ story, rowDay }: { story: Pick<Story, 'id' | 'code
       return
     }
     markCopied(story.id, field, rowDay)
-    setDone((d) => ({ ...d, [field]: true }))
+    rerender((n) => n + 1)
     toast.success(okMsg)
   }
 
@@ -37,7 +39,7 @@ export function CopyButtons({ story, rowDay }: { story: Pick<Story, 'id' | 'code
     <span className="flex shrink-0 gap-1">
       <button
         type="button"
-        className={cn(btn, done.link && 'copied border-transparent bg-emerald-500/20')}
+        className={cn(btn, done.link && 'copied border-transparent bg-primary/20')}
         aria-label="คัดลอกลิงก์ต้นทาง"
         title={link ? 'คัดลอกลิงก์ต้นทาง' : 'ยังไม่มีลิงก์ต้นทาง'}
         disabled={!link}
@@ -47,7 +49,7 @@ export function CopyButtons({ story, rowDay }: { story: Pick<Story, 'id' | 'code
       </button>
       <button
         type="button"
-        className={cn(btn, done.name && 'copied border-transparent bg-emerald-500/20')}
+        className={cn(btn, done.name && 'copied border-transparent bg-primary/20')}
         aria-label="คัดลอกรหัส · ชื่อเรื่อง"
         title="คัดลอกรหัส · ชื่อเรื่อง"
         onClick={() => void copy('name', name, `คัดลอกชื่อแล้ว: ${name}`, 'เรื่องนี้ยังไม่มีชื่อ')}

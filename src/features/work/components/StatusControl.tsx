@@ -56,7 +56,7 @@ export function StatusControl({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="border-l border-black/10 px-1.5 text-xs hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
+          className="border-l border-border px-1.5 text-xs hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
           aria-label="เลือกสถานะอื่น"
           title="เลือกสถานะอื่น (งด / เลื่อน)"
           disabled={disabled}

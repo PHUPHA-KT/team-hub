@@ -23,7 +23,9 @@ export interface RecurringPageProps {
 
 export function RecurringPage(props: RecurringPageProps) {
   const { data: me } = useMe()
-  if (!me) return null
+  const { isLoaded } = usePrefs()
+  // The initial day filter depends on the saved auto_today, so wait for it.
+  if (!me || !isLoaded) return null
   return <RecurringView me={me} {...props} />
 }
 

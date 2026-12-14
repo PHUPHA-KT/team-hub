@@ -14,7 +14,7 @@ vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), err
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 
-const prefsState = { prefs: { theme: 'dark', viewTeamId: null as string | null, autoToday: false }, setPrefs: vi.fn(() => Promise.resolve()) }
+const prefsState = { prefs: { theme: 'dark', viewTeamId: null as string | null, autoToday: false }, isLoaded: true, setPrefs: vi.fn(() => Promise.resolve()) }
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => prefsState }))
 
 vi.mock('@/features/admin/teams/api', () => ({
@@ -86,6 +86,7 @@ beforeEach(() => {
   localStorage.clear()
   mockWorkDay.mockReturnValue({ ymd: '2026-12-14', weekdayIndex: 6, weekday: 'อาทิตย์' })
   prefsState.prefs = { theme: 'dark', viewTeamId: null, autoToday: false }
+  prefsState.isLoaded = true
   storyState.stories = [s1, s2, s3, s4, s5]
   storyState.statuses = { s2: { จันทร์: 'done' } }
 })
@@ -162,6 +163,30 @@ describe('RecurringPage', () => {
     row('s2', 'พฤหัสบดี')
     noRow('s2', 'จันทร์')
     expect(screen.getByRole('button', { name: '📍 วันนี้อัตโนมัติ: เปิด' })).toBeInTheDocument()
+  })
+
+  test('prefs saved as autoToday=false arriving late leave the day filter on ทั้งหมด', () => {
+    mockWorkDay.mockReturnValue({ ymd: '2026-12-11', weekdayIndex: 3, weekday: 'พฤหัสบดี' })
+    meState.data = lead
+    // while loading, usePrefs reports its defaults (autoToday true)
+    prefsState.prefs = { ...prefsState.prefs, autoToday: true }
+    prefsState.isLoaded = false
+    const ui = () => (
+      <UndoProvider>
+        <PromptProvider>
+          <RecurringPage />
+        </PromptProvider>
+      </UndoProvider>
+    )
+    const { rerender } = render(ui())
+    prefsState.prefs = { ...prefsState.prefs, autoToday: false }
+    prefsState.isLoaded = true
+    rerender(ui())
+    // day chip and person chip both read ทั้งหมด
+    expect(screen.getAllByRole('button', { name: 'ทั้งหมด', pressed: true })).toHaveLength(2)
+    row('s1', 'จันทร์')
+    row('s5', 'ศุกร์')
+    expect(screen.getByRole('button', { name: '📍 วันนี้อัตโนมัติ: ปิด' })).toBeInTheDocument()
   })
 
   test('dashed ＋ ลิงก์ prompts and saves the link for a member too', async () => {
