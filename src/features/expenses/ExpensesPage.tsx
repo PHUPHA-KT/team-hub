@@ -9,6 +9,8 @@ import { useConfirm } from '@/features/work/components/ConfirmDialog'
 import { chartBars, expenseMonthKey, isCleared, platformChips, sortExpenses, summarizeExpenses } from '@/lib/money/expenses'
 import { fmtNum, money, monthLabel } from '@/lib/money/format'
 import { canEditExpense } from '@/lib/permissions'
+import { bangkokMonthKey } from '@/lib/work/time'
+import { CoinBlock } from './CoinBlock'
 import { ExpenseChart } from './ExpenseChart'
 import { ExpenseDialog } from './ExpenseDialog'
 import { MonthBanner } from './MonthBanner'
@@ -91,7 +93,7 @@ function ExpensesView({ me }: { me: Me }) {
         <Card label="เฉลี่ย/เดือน" value={money(summary.avgPerMonth)} />
       </div>
 
-      {/* Task 6 mounts <CoinBlock month={filter === 'all' ? current Bangkok month : filter} /> here (Ref §2.1 item 2). */}
+      <CoinBlock month={filter === 'all' ? bangkokMonthKey() : filter} />
 
       <ExpenseChart bars={chartBars(summary, filter)} onPick={setMonth} />
 

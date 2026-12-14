@@ -139,6 +139,7 @@ export function mapUsage(r: UsageRow): CoinUse {
 export function useCoinUsage(month: string): UseQueryResult<CoinUse[]> {
   return useQuery({
     queryKey: moneyKeys.usage(month),
+    enabled: /^\d{4}-\d{2}$/.test(month), // 'ไม่ระบุ' matches no usage rows
     queryFn: async (): Promise<CoinUse[]> => {
       const rows = await selectAll<UsageRow>((from, to) =>
         supabase

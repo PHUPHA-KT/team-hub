@@ -11,6 +11,8 @@ import { ExpensesPage } from './ExpensesPage'
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 
+vi.mock('./CoinBlock', () => ({ CoinBlock: ({ month }: { month: string }) => <div data-testid="coin-block">{month}</div> }))
+
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 

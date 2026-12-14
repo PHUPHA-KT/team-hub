@@ -1,0 +1,159 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useTeams } from '@/features/admin/teams/api'
+import { useMe } from '@/features/auth/useMe'
+import { deleteCoinUse, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses } from '@/features/money/api'
+import type { CoinUse } from '@/features/money/types'
+import { useStories } from '@/features/work/api'
+import { useConfirm } from '@/features/work/components/ConfirmDialog'
+import { coinStats, teamCoinCost } from '@/lib/money/coins'
+import { fmtNum, money, monthLabel, rateLabel } from '@/lib/money/format'
+import { isLeadOf } from '@/lib/permissions'
+import { CoinUseDialog } from './CoinUseDialog'
+
+const NOTE = 'นับตั้งแต่เริ่มใส่จำนวนเหรียญ · ใส่ตอนค้าง 1 ตอน = ใช้เหรียญตามเว็บ (Ridi 300 · Toptoon 3 · Mr.Blue 300 · Lezhin ตั้งรายเรื่อง ค่าเริ่มต้น 3) · คงเหลือไม่ตรงกับในแอป = มีตอนที่ลืมใส่'
+
+export function CoinBlock({ month }: { month: string }) {
+  const { data: me } = useMe()
+  const { data: teams = [] } = useTeams()
+  const { data: platforms = [] } = useCoinPlatforms()
+  const { data: expenses = [] } = useExpenses()
+  const { data: totals = {} } = useCoinTotals()
+  const { data: usage = [] } = useCoinUsage(month)
+  const { data: stories = [] } = useStories(null)
+  const confirm = useConfirm()
+  const [open, setOpen] = useState(false)
+  const [dlg, setDlg] = useState(false)
+  if (!me) return null
+
+  const stats = coinStats(expenses, totals, platforms)
+  const rows = usage.filter((u) => !u.deletedAt && u.date.slice(0, 7) === month)
+  const sorted = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const platLabel = (k: string) => platforms.find((p) => p.key === k)?.label ?? k
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? 'ทีม?'
+  const codeOf = new Map(stories.map((s) => [s.id, s.code]))
+
+  const visible = teams.filter((t) => isLeadOf(me, t.id))
+  const known = new Set(teams.map((t) => t.id))
+  const extra = [...new Set(rows.map((u) => u.teamId))].filter((id) => !known.has(id))
+  const cards = [...visible.map((t) => ({ id: t.id, name: t.name })), ...extra.map((id) => ({ id, name: 'ทีม?' }))]
+  const showTable = platforms.some((p) => stats[p.key]?.bought || stats[p.key]?.used)
+
+  async function remove(u: CoinUse) {
+    const code = (u.storyId && codeOf.get(u.storyId)) || platLabel(u.platform)
+    if (await confirm({ title: 'ลบรายการ', message: `ลบรายการใช้ ${fmtNum(u.coins)} เหรียญ (${code})?` })) {
+      if (await deleteCoinUse(u.id)) toast.success('ลบแล้ว — กู้คืนได้ในถังขยะ')
+    }
+  }
+
+  return (
+    <section className="grid gap-3 rounded-lg border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold">🪙 เหรียญ — แยกตามทีม</h2>
+        {visible.length > 0 && (
+          <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setDlg(true)}>+ ใช้เหรียญ (ใส่เอง)</Button>
+        )}
+      </div>
+
+      {showTable && (
+        <div className="grid gap-1">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-1 font-medium">เว็บ</th>
+                  <th className="px-2 py-1 font-medium">บาท/เหรียญ (เฉลี่ย)</th>
+                  <th className="px-2 py-1 text-right font-medium">เติม</th>
+                  <th className="px-2 py-1 text-right font-medium">ใช้</th>
+                  <th className="px-2 py-1 text-right font-medium">คงเหลือตามระบบ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {platforms.filter((p) => stats[p.key]?.bought || stats[p.key]?.used).map((p) => {
+                  const s = stats[p.key]!
+                  return (
+                    <tr key={p.key} className="border-t">
+                      <td className="px-2 py-1 font-semibold">{p.label}</td>
+                      <td className="px-2 py-1">
+                        {s.bought ? rateLabel(s.rate) : <span className="text-destructive">ยังไม่มียอดเติมที่ใส่เหรียญ</span>}
+                      </td>
+                      <td className="px-2 py-1 text-right">{fmtNum(s.bought)}</td>
+                      <td className="px-2 py-1 text-right">{fmtNum(s.used)}</td>
+                      <td className="px-2 py-1 text-right">
+                        <span className={s.remaining < 0 ? 'text-destructive' : undefined}>{fmtNum(s.remaining)} {p.unit}</span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">{NOTE}</p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cards.map((t) => {
+          const c = teamCoinCost(rows, stats, t.id)
+          const parts = Object.entries(c.coinsByPlatform).map(([k, v]) => `${platLabel(k)} ${fmtNum(v)}`)
+          return (
+            <div key={t.id} className="grid gap-0.5 rounded-lg border p-3">
+              <span className="text-xs text-muted-foreground">🪙 {t.name} ใช้ไป ({monthLabel(month)})</span>
+              <span className="text-xl font-semibold">≈ {money(c.baht)}</span>
+              <span className="text-xs text-muted-foreground">{parts.length ? parts.join(' · ') : 'ยังไม่มี'}</span>
+            </div>
+          )
+        })}
+      </div>
+
+      <div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
+          {open ? '▲ ซ่อนรายการ' : `▼ รายการใช้ (${rows.length})`}
+        </Button>
+        {open && (sorted.length === 0 ? (
+          <p className="py-3 text-center text-sm text-muted-foreground">ยังไม่มีรายการ</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-1 font-medium">วันที่</th>
+                  <th className="px-2 py-1 font-medium">ทีม</th>
+                  <th className="px-2 py-1 font-medium">เว็บ</th>
+                  <th className="px-2 py-1 font-medium">เรื่อง / ตอน</th>
+                  <th className="px-2 py-1 text-right font-medium">เหรียญ</th>
+                  <th className="px-2 py-1 font-medium">โดย</th>
+                  <th className="px-2 py-1"><span className="sr-only">จัดการ</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((u) => {
+                  const story = (u.storyId && codeOf.get(u.storyId)) || '—'
+                  const what = story + (u.eps.length ? ` · ${u.eps.join(', ')}` : '') + (u.note ? ` · ${u.note}` : '')
+                  return (
+                    <tr key={u.id} className="border-t">
+                      <td className="px-2 py-1">{u.date}</td>
+                      <td className="px-2 py-1">{teamName(u.teamId)}</td>
+                      <td className="px-2 py-1">{platLabel(u.platform)}</td>
+                      <td className="px-2 py-1">{what}</td>
+                      <td className="px-2 py-1 text-right">{fmtNum(u.coins)}</td>
+                      <td className="px-2 py-1">{u.byName || '—'}</td>
+                      <td className="px-2 py-1">
+                        {isLeadOf(me, u.teamId) && (
+                          <Button type="button" size="sm" variant="ghost" title="ลบรายการนี้ (บันทึกผิด)" aria-label="ลบรายการนี้" onClick={() => void remove(u)}>✕</Button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+
+      {dlg && <CoinUseDialog teams={visible} platforms={platforms} onClose={() => setDlg(false)} />}
+    </section>
+  )
+}
