@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { Me } from '@/features/auth/useMe'
+import type { Story, StatusMap } from '@/features/work/types'
+import { UndoProvider } from '@/features/work/undo'
+import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
+import { CalendarPage } from './CalendarPage'
+
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }))
+
+const meState: { data: Me | undefined } = { data: undefined }
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
+
+const prefsState = { prefs: { theme: 'dark', viewTeamId: null as string | null, autoToday: false }, isLoaded: true, setPrefs: vi.fn(() => Promise.resolve()) }
+vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => prefsState }))
+
+vi.mock('@/features/admin/teams/api', () => ({
+  useTeams: () => ({
+    data: [
+      {
+        id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null,
+        members: [
+          { personId: 'p1', name: 'สมชาย', role: 'lead' },
+          { personId: 'p2', name: 'สมศรี', role: 'member' },
+        ],
+      },
+    ],
+  }),
+}))
+
+const storyState: { stories: Story[]; statuses: StatusMap } = { stories: [], statuses: {} }
+const reassignStory = vi.fn((..._a: unknown[]) => Promise.resolve(true))
+const setStatus = vi.fn((..._a: unknown[]) => Promise.resolve(true))
+vi.mock('@/features/work/api', () => ({
+  useStories: () => ({ data: storyState.stories }),
+  useStatuses: () => ({ data: storyState.statuses }),
+  reassignStory: (...a: unknown[]) => reassignStory(...a),
+  setStatus: (...a: unknown[]) => setStatus(...a),
+  createStory: vi.fn(),
+  updateStory: vi.fn(),
+}))
+
+const base: Story = {
+  id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
+}
+const s1: Story = { ...base, id: 's1', code: '7-1', name: 'เรื่องแรก' }
+const s2: Story = { ...base, id: 's2', code: '7-2', name: 'สองวัน', days: ['อังคาร', 'ศุกร์'] }
+
+const baseMe: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }
+const lead: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'lead' }] }
+const member: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'member' }] }
+
+function setup(me: Me) {
+  meState.data = me
+  const user = userEvent.setup()
+  const utils = render(
+    <UndoProvider>
+      <ConfirmProvider>
+        <CalendarPage />
+      </ConfirmProvider>
+    </UndoProvider>,
+  )
+  return { user, ...utils }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  storyState.stories = [s1, s2]
+  storyState.statuses = {}
+})
+
+describe('CalendarPage', () => {
+  test('renders a card per member with the header counts and a chip per day', () => {
+    setup(lead)
+    expect(screen.getByText('สมชาย (2 เรื่อง · 3 ตอน/สัปดาห์)')).toBeTruthy()
+    expect(screen.getByTestId('chip-s1-จันทร์').textContent).toContain('7-1-เรื่องแรก')
+    expect(screen.getByTestId('chip-s2-อังคาร').textContent).toContain('×2/สัปดาห์')
+    expect(screen.getByTestId('chip-s2-ศุกร์')).toBeTruthy()
+  })
+
+  test('a member sees no draggable chips', () => {
+    const { container } = setup(member)
+    expect(screen.getByTestId('chip-s1-จันทร์')).toBeTruthy()
+    expect(container.querySelectorAll('[data-draggable="true"]')).toHaveLength(0)
+  })
+
+  test('a member clicking a chip then a cell moves nothing', async () => {
+    const { user } = setup(member)
+    await user.click(screen.getByTestId('chip-s1-จันทร์'))
+    await user.click(screen.getByTestId('cell-p2-พุธ'))
+    expect(reassignStory).not.toHaveBeenCalled()
+  })
+
+  test('click-select then click a cell calls reassignStory', async () => {
+    const { user } = setup(lead)
+    await user.click(screen.getByTestId('chip-s1-จันทร์'))
+    await user.click(screen.getByTestId('cell-p2-พุธ'))
+    await waitFor(() =>
+      expect(reassignStory).toHaveBeenCalledWith('s1', { personId: 'p2', teamId: 't1', days: ['พุธ'], keepOldOwnerEps: false }),
+    )
+  })
+
+  test('a weekly status follows the moved day', async () => {
+    storyState.statuses = { s2: { อังคาร: 'done' } }
+    const { user } = setup(lead)
+    await user.click(screen.getByTestId('chip-s2-อังคาร'))
+    await user.click(screen.getByTestId('cell-p1-พุธ'))
+    await waitFor(() => expect(setStatus).toHaveBeenCalledTimes(2))
+    expect(setStatus).toHaveBeenNthCalledWith(1, 's2', 'พุธ', 'done')
+    expect(setStatus).toHaveBeenNthCalledWith(2, 's2', 'อังคาร', 'pending')
+  })
+})

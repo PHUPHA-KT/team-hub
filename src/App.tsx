@@ -13,6 +13,7 @@ import { UndoProvider } from '@/features/work/undo'
 import { PromptProvider } from '@/features/work/components/PromptDialog'
 import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
 import { RecurringPage } from '@/features/recurring/RecurringPage'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
@@ -30,6 +31,7 @@ export default function App() {
             <Route element={<AppShell />}>
               <Route index element={<TodayPage />} />
               <Route path="recurring" element={<RecurringPage />} />
+              <Route path="calendar" element={<CalendarPage />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="teams" replace />} />
                 <Route path="teams" element={<TeamsPage />} />
