@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(51);
 
 -- Test helper, created inside this transaction so it is rolled back.
 -- Resets to the session role, looks up the user, then acts as them.
@@ -73,6 +73,27 @@ select throws_ok(
   $$insert into public.team_members (team_id, person_id, role)
     select 'c0000000-0000-0000-0000-000000000001', id, 'lead' from public.people where name = 'ใหม่'$$,
   '42501', null, 'lead cannot add a lead');
+
+-- The admin's person is in no team, but must not be pulled in (then renamed).
+select throws_ok(
+  $$insert into public.team_members (team_id, person_id, role)
+    values ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'member')$$,
+  '42501', null, 'lead cannot add the admin''s person to own team');
+
+with u as (update public.team_members set role = 'lead'
+  where team_id = 'c0000000-0000-0000-0000-000000000001' and person_id = 'b0000000-0000-0000-0000-000000000003'
+  returning 1)
+select is(count(*)::int, 0, 'lead cannot promote a member to lead') from u;
+
+-- Provenance columns are forced for non-admin inserts.
+insert into public.people (name, legacy_name, created_by, created_at)
+values ('ปลอมที่มา', 'x', 'a0000000-0000-0000-0000-000000000001', '2000-01-01');
+select is((select legacy_name from public.people where name = 'ปลอมที่มา'), null,
+  'lead insert: legacy_name forced to null');
+select is((select created_by from public.people where name = 'ปลอมที่มา'),
+  'a0000000-0000-0000-0000-000000000002'::uuid, 'lead insert: created_by forced to lead');
+select is((select created_at from public.people where name = 'ปลอมที่มา'), now(),
+  'lead insert: created_at forced to now()');
 
 select throws_ok(
   $$update public.people set user_id = 'a0000000-0000-0000-0000-000000000003'
@@ -149,6 +170,62 @@ select lives_ok(
   'admin soft-deletes a person');
 
 select is((select count(*)::int from public.profiles), 5, 'admin sees all profiles');
+
+-- ── lead1 vs another lead of ทีม1 (ใหม่จริง was made lead above) ──
+select act_as('lead1@test.local');
+
+with d as (delete from public.team_members
+  where team_id = 'c0000000-0000-0000-0000-000000000001'
+    and person_id = (select id from public.people where name = 'ใหม่จริง')
+  returning 1)
+select is(count(*)::int, 0, 'lead cannot remove another lead of own team') from d;
+
+-- ── backup account ────────────────────────────────────────
+reset role;
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', '', true);
+insert into auth.users (id, instance_id, aud, role, email)
+values ('99999999-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000000',
+        'authenticated', 'authenticated', 'backup@test.local');
+update public.profiles set is_backup = true where user_id = '99999999-0000-0000-0000-000000000003';
+
+select act_as('backup@test.local');
+
+select throws_ok($$insert into public.teams (name) values ('ทีมสำรอง')$$,
+  '42501', null, 'backup cannot insert teams');
+select throws_ok($$insert into public.people (name) values ('คนสำรอง')$$,
+  '42501', null, 'backup cannot insert people');
+select throws_ok(
+  $$insert into public.team_members (team_id, person_id, role)
+    values ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 'member')$$,
+  '42501', null, 'backup cannot insert team_members');
+
+with u as (update public.teams set name = 'x' returning 1)
+select is(count(*)::int, 0, 'backup cannot update teams') from u;
+with u as (update public.people set name = name || 'x' returning 1)
+select is(count(*)::int, 0, 'backup cannot update people') from u;
+with u as (update public.team_members set role = 'lead' returning 1)
+select is(count(*)::int, 0, 'backup cannot update team_members') from u;
+
+with d as (delete from public.teams returning 1)
+select is(count(*)::int, 0, 'backup cannot delete teams') from d;
+with d as (delete from public.people returning 1)
+select is(count(*)::int, 0, 'backup cannot delete people') from d;
+with d as (delete from public.team_members returning 1)
+select is(count(*)::int, 0, 'backup cannot delete team_members') from d;
+
+-- ── privileges ────────────────────────────────────────────
+reset role;
+select is(has_table_privilege('authenticated', 'public.people', 'TRUNCATE'), false,
+  'authenticated cannot truncate people');
+select is(has_table_privilege('anon', 'public.people', 'TRUNCATE'), false,
+  'anon cannot truncate people');
+select is(has_table_privilege('authenticated', 'public.team_members', 'REFERENCES,TRIGGER'), false,
+  'authenticated has no references/trigger on team_members');
+select is(has_table_privilege('authenticated', 'public.audit_log', 'TRUNCATE,REFERENCES,TRIGGER'), false,
+  'authenticated has no truncate/references/trigger on audit_log');
+select is(has_sequence_privilege('anon', 'public.audit_log_id_seq', 'USAGE,SELECT,UPDATE'), false,
+  'anon has no privileges on audit_log_id_seq');
 
 -- ── anon ──────────────────────────────────────────────────
 reset role;

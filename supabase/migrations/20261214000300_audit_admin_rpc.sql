@@ -123,3 +123,7 @@ revoke all on function public.admin_list_accounts(), public.admin_link_account(u
   from public, anon;
 grant execute on function public.admin_list_accounts(), public.admin_link_account(uuid, uuid)
   to authenticated;
+
+-- Drop the extra default privileges Supabase hands out on new tables/sequences.
+revoke truncate, references, trigger on public.audit_log from authenticated, anon;
+revoke all on sequence public.audit_log_id_seq from anon;

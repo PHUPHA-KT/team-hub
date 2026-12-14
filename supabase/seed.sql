@@ -1,3 +1,5 @@
+do $$ begin if exists (select 1 from auth.users) then raise exception 'seed.sql: local empty DB only'; end if; end $$;
+
 -- LOCAL TEST DATA ONLY. Fake users, password 'test1234'.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,

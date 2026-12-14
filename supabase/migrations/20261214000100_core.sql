@@ -144,3 +144,7 @@ alter table public.user_prefs enable row level security;
 revoke all on public.profiles, public.people, public.teams, public.team_members, public.user_prefs from anon;
 grant select, insert, update, delete on public.profiles, public.people, public.teams,
   public.team_members, public.user_prefs to authenticated;
+
+-- Drop the extra default privileges Supabase hands out on new tables.
+revoke truncate, references, trigger on public.profiles, public.people, public.teams,
+  public.team_members, public.user_prefs from authenticated, anon;

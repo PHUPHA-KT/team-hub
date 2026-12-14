@@ -28,11 +28,18 @@ language sql stable security definer set search_path = public as $$
   )
 $$;
 
--- Lead may add a live person who has no membership in any other live team.
+-- Lead may add a live person who has no membership in any other live team and is
+-- not linked to an admin or backup account (otherwise a lead could pull such a
+-- person into their team and then rename them).
 create function public.lead_can_add_member(p_team uuid, p_person uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_lead_of(p_team)
     and exists (select 1 from public.people p where p.id = p_person and p.deleted_at is null)
+    and not exists (
+      select 1 from public.people p
+      join public.profiles pr on pr.user_id = p.user_id
+      where p.id = p_person and (pr.is_admin or pr.is_backup)
+    )
     and not exists (
       select 1 from public.team_members tm
       join public.teams t on t.id = tm.team_id and t.deleted_at is null
@@ -154,6 +161,23 @@ $$;
 
 create trigger guard_people before update on public.people
   for each row execute function public.guard_people();
+
+-- Non-admin inserts cannot forge provenance or carry a legacy name.
+create function public.guard_people_insert() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+  new.created_by := auth.uid();
+  new.created_at := now();
+  new.legacy_name := null;
+  return new;
+end;
+$$;
+
+create trigger guard_people_insert before insert on public.people
+  for each row execute function public.guard_people_insert();
 
 create function public.guard_teams() returns trigger
 language plpgsql set search_path = public as $$
