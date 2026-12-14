@@ -5,3 +5,5 @@ dist/
 !.env.example
 supabase/.temp/
 !.env.production
+tools/migrate/.data/
+tools/backup/backup.env
