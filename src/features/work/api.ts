@@ -87,6 +87,26 @@ export function useStories(teamId: string | null): UseQueryResult<Story[]> {
   })
 }
 
+/** Stories deleted in the last 30 days, newest deletion first. Lead/admin only in practice (RLS decides). */
+export function useDeletedStories(): UseQueryResult<Story[]> {
+  return useQuery({
+    queryKey: [...workKeys.stories('all'), 'deleted'],
+    queryFn: async (): Promise<Story[]> => {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString()
+      const { data, error } = await supabase
+        .from('stories')
+        .select(STORY_COLS)
+        .not('deleted_at', 'is', null)
+        .gte('deleted_at', since)
+        .is('backlog_episodes.done_at', null)
+        .is('backlog_episodes.deleted_at', null)
+        .order('deleted_at', { ascending: false })
+      if (error) throw error
+      return ((data ?? []) as unknown as StoryRow[]).map(mapStory)
+    },
+  })
+}
+
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
 
 function shiftYmd(ymd: string, days: number): string {

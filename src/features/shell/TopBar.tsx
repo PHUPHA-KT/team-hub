@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { Me } from '@/features/auth/useMe'
@@ -8,6 +9,7 @@ import { usePrefs } from './usePrefs'
 
 export function TopBar({ me }: { me: Me }) {
   const { prefs, setPrefs } = usePrefs()
+  const navigate = useNavigate()
 
   const { data: allTeams } = useQuery({
     queryKey: ['teams', 'live'],
@@ -38,7 +40,16 @@ export function TopBar({ me }: { me: Me }) {
           <option key={t.id} value={t.id}>{t.name}</option>
         ))}
       </select>
-      <Input disabled className="max-w-sm" placeholder="ค้นหารหัส / ชื่อเรื่อง…" aria-label="ค้นหา" />
+      <Input
+        className="max-w-sm"
+        placeholder="ค้นหารหัส / ชื่อเรื่อง…"
+        aria-label="ค้นหา"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          const q = e.currentTarget.value.trim()
+          if (q) navigate(`/all?q=${encodeURIComponent(q)}`)
+        }}
+      />
       <div className="ml-auto">
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
