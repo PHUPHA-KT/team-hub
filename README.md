@@ -20,6 +20,6 @@ npx supabase test db # database tests (pgTAP)
 
 ## Deploy
 
-GitHub Actions (`.github/workflows/deploy.yml`) builds and deploys `main` to GitHub Pages.
-Set repo **variables** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the anon key is public by design; never use the `service_role` key).
+Run `npm run deploy` from a clean `main`: it runs the tests, builds with `.env.production`, and force-pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves (legacy branch build).
+`.env.production` holds only the project URL and the anon key (public by design); never put the `service_role` key in any file.
 First-time production database setup: [docs/ops/production-setup.md](docs/ops/production-setup.md).
