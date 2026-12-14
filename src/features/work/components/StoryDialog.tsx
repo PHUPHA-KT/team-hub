@@ -4,13 +4,18 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { Team } from '@/features/admin/teams/api'
+import { useMe } from '@/features/auth/useMe'
+import { recalcStoryCoins } from '@/features/money/api'
 import { promoteNewStory } from '@/features/newstory/api'
 import { useCodeCheck } from '@/features/newstory/useCodeCheck'
 import { createStory, reassignStory, updateStory, type StoryInput } from '@/features/work/api'
 import type { DayName, Story } from '@/features/work/types'
+import { fmtNum } from '@/lib/money/format'
+import { canSeeMoney } from '@/lib/permissions'
 import { epLabel } from '@/lib/work/episodes'
 import { displayName, epOwner, itemDays, parseMonthDates } from '@/lib/work/stories'
 import { DAY_ORDER, workDay } from '@/lib/work/time'
+import { useConfirm } from './ConfirmDialog'
 import { DayPicker } from './DayPicker'
 import { ReassignDialog } from './ReassignDialog'
 
@@ -50,6 +55,8 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: StoryDialogProps) {
   const init = promote?.initial
   const { check, dialog, open: checking } = useCodeCheck()
+  const { data: me } = useMe()
+  const confirm = useConfirm()
   const [code, setCode] = useState(story?.code ?? init?.code ?? '')
   const [name, setName] = useState(story?.name ?? '')
   const [origName, setOrigName] = useState(story?.origName ?? init?.origName ?? '')
@@ -69,16 +76,29 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
   const personValue = members.some((m) => m.personId === personId) ? personId : ''
   const byDate = days.includes(MONTH_DAY)
 
-  async function finish(run: () => Promise<boolean>) {
+  async function finish(run: () => Promise<boolean>, after?: () => Promise<void>) {
     setBusy(true)
     try {
       if (await run()) {
         toast.success('บันทึกแล้ว')
         onClose()
+        await after?.()
       }
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Ref §3.7: after an edit that changed coins/ep or the link, offer to re-price the usage already recorded. Money viewers only. */
+  async function offerRecalc(s: Story, f: { coinsPerEp: number | null; link: string }) {
+    if (!me || !canSeeMoney(me) || (f.coinsPerEp === s.coinsPerEp && f.link === s.link)) return
+    const r = await recalcStoryCoins(s.id, false)
+    if (!r || r.rows <= 0 || r.before === r.after) return
+    const ok = await confirm({
+      title: 'คิดใหม่',
+      message: `คิดเหรียญของตอนที่ใส่ไปแล้วใหม่ด้วยไหม?\n"${displayName(s) || s.code}" ${fmtNum(r.rows)} รายการ (${fmtNum(r.eps)} ตอน): ${fmtNum(r.before)} → ${fmtNum(r.after)} เหรียญ\nไม่คิดใหม่ = รายการเดิมคงเดิม ค่าใหม่ใช้กับตอนที่ใส่ต่อจากนี้`,
+    })
+    if (ok) await recalcStoryCoins(s.id, true)
   }
 
   async function save() {
@@ -122,7 +142,7 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
     const to = { personId: per, teamId, days: finalDays.length ? finalDays : (['ไม่ระบุวัน'] as DayName[]) }
     const own = story.backlog.filter((e) => epOwner(story, e) === story.personId)
     if (per !== story.personId && story.personId && own.length > 0) return setReassign({ patch: fields, to })
-    return finish(async () => updateStory(story.id, { ...fields, ...to }))
+    return finish(async () => updateStory(story.id, { ...fields, ...to }), () => offerRecalc(story, fields))
   }
 
   async function choose(keepOld: boolean) {
@@ -133,7 +153,7 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
       // Plain fields first so a duplicate code fails before the owner moves.
       if (!(await updateStory(story.id, r.patch))) return false
       return reassignStory(story.id, { ...r.to, keepOldOwnerEps: keepOld })
-    })
+    }, () => offerRecalc(story, r.patch as { coinsPerEp: number | null; link: string }))
   }
 
   const own = story ? story.backlog.filter((e) => epOwner(story, e) === story.personId) : []

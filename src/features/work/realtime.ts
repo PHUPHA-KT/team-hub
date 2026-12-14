@@ -2,17 +2,21 @@ import { useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { queryClient } from '@/lib/queryClient'
 
-/** table -> query-key prefix(es) to invalidate. Backlog rows are embedded in the stories query; a card's promoted state comes from stories; serials (under 'schedule') read codes from both. */
+/** table -> query-key prefix(es) to invalidate. Usage rows are created and refunded by backlog changes, so backlog_episodes also refreshes coinUsage. Backlog rows are embedded in the stories query; a card's promoted state comes from stories; serials (under 'schedule') read codes from both. */
 export const REALTIME_TABLES: Record<string, string | string[]> = {
   stories: ['stories', 'newStories', 'schedule'],
   story_status: 'story_status',
-  backlog_episodes: 'stories',
+  backlog_episodes: ['stories', 'coinUsage'],
   day_links: 'day_links',
   day_links_archive: 'day_links_archive',
   schedule_entries: 'schedule',
   new_stories: ['newStories', 'schedule'],
   new_story_ticks: 'newStories',
   team_notes: 'teamNotes',
+  expenses: 'expenses',
+  coin_usage: 'coinUsage',
+  income: 'income',
+  coin_platforms: 'coinPlatforms',
 }
 
 /** Mount once, while signed in. */

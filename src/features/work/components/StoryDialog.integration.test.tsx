@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   reassignStory: vi.fn(() => Promise.resolve(true)),
 }))
 vi.mock('@/features/work/api', () => api)
+vi.mock('@/features/money/api', () => ({ recalcStoryCoins: vi.fn(() => Promise.resolve(null)) }))
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: { isAdmin: false, isBackup: false, teams: [] } }) }))
 
 const team = {
   id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, splitNext: 0,

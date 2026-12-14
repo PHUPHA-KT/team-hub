@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Story } from '@/features/work/types'
 import type { Team } from '@/features/admin/teams/api'
+import { ConfirmProvider } from './ConfirmDialog'
 import { StoryDialog } from './StoryDialog'
 
 const toastError = vi.fn()
@@ -13,6 +14,12 @@ const api = vi.hoisted(() => ({
   reassignStory: vi.fn(() => Promise.resolve(true)),
 }))
 vi.mock('@/features/work/api', () => api)
+const money = vi.hoisted(() => ({
+  recalcStoryCoins: vi.fn((_id: string, _apply: boolean) => Promise.resolve({ rows: 0, eps: 0, before: 0, after: 0 } as { rows: number; eps: number; before: number; after: number } | null)),
+}))
+vi.mock('@/features/money/api', () => money)
+const meState = vi.hoisted(() => ({ data: { isAdmin: false, isBackup: false, teams: [{ teamId: 't1', role: 'lead' }] } as unknown }))
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 vi.mock('@/lib/work/time', async (orig) => ({
   ...(await orig<typeof import('@/lib/work/time')>()),
   workDay: () => ({ ymd: '2026-12-14', weekdayIndex: 6, weekday: 'อาทิตย์' }),
@@ -34,10 +41,14 @@ const story: Story = {
   backlog: [{ id: 'e1', ep: '12', epKey: 'n:12', ownerPersonId: null }],
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  money.recalcStoryCoins.mockResolvedValue({ rows: 0, eps: 0, before: 0, after: 0 })
+  meState.data = { isAdmin: false, isBackup: false, teams: [{ teamId: 't1', role: 'lead' }] }
+})
 
 function setup(s: Story | null, onClose = vi.fn(), teams = [t1]) {
-  render(<StoryDialog story={s} teams={teams} defaultTeamId="t1" onClose={onClose} />)
+  render(<ConfirmProvider><StoryDialog story={s} teams={teams} defaultTeamId="t1" onClose={onClose} /></ConfirmProvider>)
   return { user: userEvent.setup(), onClose }
 }
 
@@ -134,5 +145,86 @@ describe('StoryDialog', () => {
     expect(screen.getByLabelText('คนทำ')).toHaveValue('')
     await user.click(screen.getByRole('button', { name: 'บันทึก' }))
     expect(api.updateStory).toHaveBeenCalledWith('s1', expect.objectContaining({ personId: null }))
+  })
+
+  describe('coins-per-episode recalc prompt (Ref §3.7)', () => {
+    const hit = { rows: 2, eps: 5, before: 1500, after: 900 }
+    const saveCoins = async (user: ReturnType<typeof userEvent.setup>, value: string) => {
+      await user.clear(screen.getByLabelText(/เหรียญต่อตอน/))
+      await user.type(screen.getByLabelText(/เหรียญต่อตอน/), value)
+      await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    }
+
+    test('a lead changing coinsPerEp sees the confirm; ตกลง applies', async () => {
+      money.recalcStoryCoins.mockResolvedValue(hit)
+      const { user } = setup(story)
+      await saveCoins(user, '3')
+      expect(await screen.findByText('คิดใหม่')).toBeInTheDocument()
+      expect(money.recalcStoryCoins).toHaveBeenCalledWith('s1', false)
+      expect(
+        screen.getByText(
+          (_, el) =>
+            el?.tagName === 'P' &&
+            el.textContent === 'คิดเหรียญของตอนที่ใส่ไปแล้วใหม่ด้วยไหม?\n"เรื่องหนึ่ง" 2 รายการ (5 ตอน): 1,500 → 900 เหรียญ\nไม่คิดใหม่ = รายการเดิมคงเดิม ค่าใหม่ใช้กับตอนที่ใส่ต่อจากนี้',
+        ),
+      ).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'ตกลง' }))
+      await vi.waitFor(() => expect(money.recalcStoryCoins).toHaveBeenCalledWith('s1', true))
+    })
+
+    test('ยกเลิก leaves the rows alone', async () => {
+      money.recalcStoryCoins.mockResolvedValue(hit)
+      const { user } = setup(story)
+      await saveCoins(user, '3')
+      await user.click(await screen.findByRole('button', { name: 'ยกเลิก' }))
+      expect(money.recalcStoryCoins).toHaveBeenCalledTimes(1)
+    })
+
+    test('a link change alone also asks', async () => {
+      money.recalcStoryCoins.mockResolvedValue(hit)
+      const { user } = setup(story)
+      await user.type(screen.getByLabelText('ลิงก์ต้นทาง (ไม่บังคับ)'), 'https://m.lezhin.com/x')
+      await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(await screen.findByText('คิดใหม่')).toBeInTheDocument()
+    })
+
+    test('no prompt when there are no rows', async () => {
+      const { user, onClose } = setup(story)
+      await saveCoins(user, '3')
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(money.recalcStoryCoins).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('คิดใหม่')).toBeNull()
+    })
+
+    test('no prompt when before equals after', async () => {
+      money.recalcStoryCoins.mockResolvedValue({ rows: 1, eps: 1, before: 3, after: 3 })
+      const { user } = setup(story)
+      await saveCoins(user, '3')
+      await vi.waitFor(() => expect(money.recalcStoryCoins).toHaveBeenCalled())
+      expect(screen.queryByText('คิดใหม่')).toBeNull()
+    })
+
+    test('no prompt for a member', async () => {
+      meState.data = { isAdmin: false, isBackup: false, teams: [{ teamId: 't1', role: 'member' }] }
+      const { user, onClose } = setup(story)
+      await saveCoins(user, '3')
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(money.recalcStoryCoins).not.toHaveBeenCalled()
+    })
+
+    test('no prompt when neither coinsPerEp nor link changed', async () => {
+      const { user, onClose } = setup(story)
+      await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(money.recalcStoryCoins).not.toHaveBeenCalled()
+    })
+
+    test('no prompt when the save fails', async () => {
+      api.updateStory.mockResolvedValueOnce(false)
+      const { user } = setup(story)
+      await saveCoins(user, '3')
+      await vi.waitFor(() => expect(api.updateStory).toHaveBeenCalled())
+      expect(money.recalcStoryCoins).not.toHaveBeenCalled()
+    })
   })
 })
