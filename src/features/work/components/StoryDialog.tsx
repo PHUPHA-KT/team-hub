@@ -8,7 +8,8 @@ import { createStory, reassignStory, updateStory, type StoryInput } from '@/feat
 import type { DayName, Story } from '@/features/work/types'
 import { epLabel } from '@/lib/work/episodes'
 import { displayName, epOwner, itemDays, parseMonthDates } from '@/lib/work/stories'
-import { DAY_ORDER, EXCLUSIVE_DAYS, WEEKDAYS, workDay } from '@/lib/work/time'
+import { DAY_ORDER, workDay } from '@/lib/work/time'
+import { DayPicker } from './DayPicker'
 import { ReassignDialog } from './ReassignDialog'
 
 export interface StoryDialogProps {
@@ -51,12 +52,6 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
   // The select can only show members of the chosen team; keep state in step with what it shows.
   const personValue = members.some((m) => m.personId === personId) ? personId : ''
   const byDate = days.includes(MONTH_DAY)
-
-  function toggleDay(d: DayName, on: boolean) {
-    if (!on) return setDays(days.filter((x) => x !== d))
-    // The three special names exclude everything else; a weekday clears the special ones.
-    setDays(EXCLUSIVE_DAYS.includes(d) ? [d] : [...days.filter((x) => !EXCLUSIVE_DAYS.includes(x)), d])
-  }
 
   async function finish(run: () => Promise<boolean>) {
     setBusy(true)
@@ -143,15 +138,7 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
             </Field>
             <fieldset className="grid gap-1.5">
               <legend className="text-sm font-medium">วัน</legend>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {[...WEEKDAYS, ...EXCLUSIVE_DAYS].map((d) => (
-                  <label key={d} className="inline-flex items-center gap-1 text-sm">
-                    <input type="checkbox" checked={days.includes(d)} onChange={(e) => toggleDay(d, e.target.checked)} />
-                    {d}
-                  </label>
-                ))}
-              </div>
-              {byDate && <Input value={dates} placeholder="วันที่ของเดือน เช่น 8, 18, 28" aria-label="วันที่ของเดือน" onChange={(e) => setDates(e.target.value)} />}
+              <DayPicker days={days} dates={dates} onDays={setDays} onDates={setDates} />
               <p className="text-xs text-muted-foreground">ติ๊กได้หลายวันถ้าเรื่องลงหลายวันต่อสัปดาห์ — แต่ละวันมีสถานะทำแล้ว/ยังไม่ทำแยกกัน</p>
             </fieldset>
             <Field id="sd-link" label="ลิงก์ต้นทาง (ไม่บังคับ)">

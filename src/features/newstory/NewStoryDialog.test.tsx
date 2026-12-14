@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { meOf, team1 } from './fixtures'
+import { NewStoryDialog } from './NewStoryDialog'
+
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }))
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: meOf({ role: 'lead' }) }) }))
+vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => ({ prefs: { viewTeamId: 't1' } }) }))
+vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1] }) }))
+const api = vi.hoisted(() => ({
+  createNewStory: vi.fn(() => Promise.resolve('n1' as string | null)),
+  updateNewStory: vi.fn(() => Promise.resolve(true)),
+  newStoryFromSchedule: vi.fn(() => Promise.resolve('n2' as string | null)),
+  codeConflicts: vi.fn(() => Promise.resolve([] as { kind: string; code: string; teamName: string | null }[])),
+}))
+vi.mock('./api', () => ({ ...api, useSchedule: () => ({ data: [{ id: 's1', chainId: 'chain-s1' }] }) }))
+
+beforeEach(() => vi.clearAllMocks())
+
+const open = (props: Partial<React.ComponentProps<typeof NewStoryDialog>> = {}) =>
+  render(<NewStoryDialog card={null} onClose={vi.fn()} {...props} />)
+
+describe('NewStoryDialog', () => {
+  test('empty code toasts and does not save', async () => {
+    open()
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(toastError).toHaveBeenCalledWith('กรุณาใส่รหัสหรือชื่อเรื่อง')
+    expect(api.createNewStory).not.toHaveBeenCalled()
+  })
+
+  test('creates with trimmed fields', async () => {
+    const onClose = vi.fn()
+    open({ onClose })
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), ' 18-29 ')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createNewStory).toHaveBeenCalledWith({ teamId: 't1', code: '18-29', link: '', gdrive: '', days: [], monthDates: [] })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  test('a conflict shows the info dialog with only ปิด and does not save', async () => {
+    api.codeConflicts.mockResolvedValueOnce([{ kind: 'story', code: '7-18-28', teamName: null }])
+    open()
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-28')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(await screen.findByText('รหัสซ้ำ')).toBeInTheDocument()
+    expect(screen.getByText(/• 7-18-28/)).toBeInTheDocument()
+    expect(screen.getByText(/เลข 18-28 มีอยู่แล้วใน/)).toBeInTheDocument()
+    expect(screen.getByText(/ใช้รหัสอื่น หรือแก้รายการเดิมก่อน/)).toBeInTheDocument()
+    expect(api.createNewStory).not.toHaveBeenCalled()
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names).toContain('ปิด')
+    expect(names).not.toContain('ตกลง')
+    await userEvent.click(screen.getByRole('button', { name: 'ปิด' }))
+    expect(api.createNewStory).not.toHaveBeenCalled()
+  })
+
+  test('editing with an unchanged code skips the check', async () => {
+    const c = { id: 'c1', teamId: 't1', code: '18-27', link: '', gdrive: '', days: [], monthDates: [], chainId: 'chain-c1' } as never
+    open({ card: c })
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.codeConflicts).not.toHaveBeenCalled()
+    expect(api.updateNewStory).toHaveBeenCalled()
+  })
+
+  test('from a schedule entry: checks against the schedule chain and saves through newStoryFromSchedule', async () => {
+    open({ fromScheduleId: 's1', initial: { code: '18-29' } })
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.codeConflicts).toHaveBeenCalledWith('18-29', 'chain-s1')
+    expect(api.newStoryFromSchedule).toHaveBeenCalledWith('s1', expect.objectContaining({ code: '18-29', teamId: 't1' }))
+  })
+
+  test('by-date without valid dates toasts', async () => {
+    open({ initial: { code: '18-29', days: ['ตามวันที่'] } })
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(toastError).toHaveBeenCalledWith('ใส่วันที่ของเดือน เช่น 8, 18, 28')
+    expect(api.createNewStory).not.toHaveBeenCalled()
+  })
+})
