@@ -6,6 +6,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { AppShell } from '@/features/shell/AppShell'
 import { AdminLayout } from '@/features/admin/AdminLayout'
 import { TeamsPage } from '@/features/admin/teams/TeamsPage'
+import { PeoplePage } from '@/features/admin/people/PeoplePage'
 import { Toaster } from '@/components/ui/sonner'
 import { TodayPage } from '@/features/today/TodayPage'
 
@@ -23,7 +24,8 @@ export default function App() {
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="teams" replace />} />
                 <Route path="teams" element={<TeamsPage />} />
-                {/* Tasks 8-9 add people and accounts here */}
+                <Route path="people" element={<PeoplePage />} />
+                {/* Task 9 adds accounts here */}
                 <Route path="*" element={<ComingSoon />} />
               </Route>
               <Route path="*" element={<ComingSoon />} />

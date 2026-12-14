@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { Me } from '@/features/auth/useMe'
+import { PeoplePage } from './PeoplePage'
+
+const meState: { data: Me | undefined } = { data: undefined }
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
+
+const toastError = vi.fn()
+vi.mock('sonner', () => ({ toast: { error: (m: string) => toastError(m), success: vi.fn() } }))
+
+const inserts: { table: string; payload: Record<string, unknown> }[] = []
+const writeResult = { error: null as { message: string; code?: string } | null }
+
+const peopleRows = [
+  { id: 'p1', name: 'สมชาย', user_id: 'u1', deleted_at: null, team_members: [{ role: 'lead', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
+  { id: 'p3', name: 'สมศรี', user_id: null, deleted_at: null, team_members: [{ role: 'member', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
+  { id: 'p2', name: 'สมหญิง', user_id: 'u2', deleted_at: null, team_members: [{ role: 'lead', team_id: 't2', teams: { name: 'ทีม2', deleted_at: null } }] },
+  { id: 'p9', name: 'คนว่าง', user_id: null, deleted_at: null, team_members: [] },
+]
+const teamRows = [
+  { id: 't1', name: 'ทีม1', sort: 1, split_rotate: [], split_last: null, deleted_at: null, team_members: [] },
+  { id: 't2', name: 'ทีม2', sort: 2, split_rotate: [], split_last: null, deleted_at: null, team_members: [] },
+]
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => ({
+      select: () => ({
+        is: () => ({ order: () => Promise.resolve({ data: table === 'people' ? peopleRows : teamRows, error: null }) }),
+      }),
+      insert: (payload: Record<string, unknown>) => {
+        inserts.push({ table, payload })
+        return Promise.resolve(writeResult)
+      },
+      update: () => ({ eq: () => Promise.resolve(writeResult) }),
+      delete: () => ({ eq: () => ({ eq: () => Promise.resolve(writeResult) }) }),
+    }),
+  },
+}))
+
+const base: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }
+const admin: Me = { ...base, isAdmin: true }
+const lead1: Me = { ...base, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'lead' }] }
+
+function renderPage() {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <PeoplePage />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  toastError.mockClear()
+  inserts.length = 0
+  writeResult.error = null
+})
+
+describe('PeoplePage', () => {
+  test('creating a person trims the name', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '+ เพิ่มคน' }))
+    await user.type(await screen.findByLabelText('ชื่อ'), ' เหนือ ')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(inserts).toEqual([{ table: 'people', payload: { name: 'เหนือ' } }]))
+  })
+
+  test('duplicate person name shows the Thai message', async () => {
+    meState.data = lead1
+    writeResult.error = { message: 'duplicate key', code: '23505' }
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '+ เพิ่มคน' }))
+    await user.type(await screen.findByLabelText('ชื่อ'), 'สมชาย')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('ชื่อนี้มีอยู่แล้ว'))
+  })
+
+  test('lead add-to-team picker excludes people already in a team', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'เพิ่มเข้าทีม' }))
+    const picker = await screen.findByLabelText('คน')
+    const options = within(picker).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toContain('คนว่าง')
+    expect(options).not.toContain('สมชาย')
+    expect(options).not.toContain('สมศรี')
+    expect(options).not.toContain('สมหญิง')
+    await user.selectOptions(picker, 'p9')
+    await user.click(screen.getByRole('button', { name: 'เพิ่ม' }))
+    await waitFor(() => expect(inserts).toEqual([{ table: 'team_members', payload: { team_id: 't1', person_id: 'p9', role: 'member' } }]))
+  })
+
+  test('role select is hidden for lead and shown for admin', async () => {
+    meState.data = lead1
+    const { unmount } = renderPage()
+    await screen.findByText('คนว่าง')
+    expect(screen.queryByLabelText(/บทบาทของ/)).toBeNull()
+    unmount()
+    meState.data = admin
+    renderPage()
+    await screen.findByText('คนว่าง')
+    expect(screen.getAllByLabelText(/บทบาทของ/).length).toBe(3)
+  })
+
+  test('admin sees move note; lead sees no delete', async () => {
+    meState.data = admin
+    const { unmount } = renderPage()
+    await screen.findByText('คนว่าง')
+    expect(screen.getByText('ย้ายทีมแบบพาเรื่องไปด้วยจะมาในช่วงถัดไป')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'ลบคน' })).toHaveLength(1)
+    unmount()
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    expect(screen.queryByRole('button', { name: 'ลบคน' })).toBeNull()
+  })
+})
