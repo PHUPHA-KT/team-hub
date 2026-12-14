@@ -53,8 +53,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import {
-  addCoinUse, createExpense, deleteCoinUse, deleteExpense, importIncome, recalcStoryCoins, restoreExpense, saveCoinPlatform,
-  selectAll, setIncome, setReimbursed, updateExpense, useCoinPlatforms, useCoinTotals, useCoinUsage, useDeletedCoinUse, useDeletedExpenses,
+  addCoinUse, createExpense, deleteCoinUse, deleteExpense, fetchIncomeMonths, importIncome, recalcStoryCoins, restoreExpense, saveCoinPlatform,
+  setIncome, setReimbursed, updateExpense, useCoinPlatforms, useCoinTotals, useCoinUsage, useDeletedCoinUse, useDeletedExpenses,
   useExpenses, useIncome,
 } from './api'
 
@@ -69,30 +69,6 @@ beforeEach(() => {
   state.rpc = { data: null, error: null }
   state.write = { data: [{ id: 'x' }], error: null }
   state.read = { data: [], error: null }
-})
-
-describe('selectAll', () => {
-  test('pages 1000 + 1000 + 3 over 3 calls and stops', async () => {
-    const sizes = [1000, 1000, 3]
-    const ranges: [number, number][] = []
-    const rows = await selectAll<number>((from, to) => {
-      ranges.push([from, to])
-      return Promise.resolve({ data: Array.from({ length: sizes[ranges.length - 1] as number }, (_, i) => i), error: null })
-    })
-    expect(rows).toHaveLength(2003)
-    expect(ranges).toEqual([[0, 999], [1000, 1999], [2000, 2999]])
-  })
-
-  test('an exactly full last page asks once more', async () => {
-    let n = 0
-    const rows = await selectAll<number>(() => Promise.resolve({ data: n++ === 0 ? new Array(1000).fill(1) : [], error: null }))
-    expect(rows).toHaveLength(1000)
-    expect(n).toBe(2)
-  })
-
-  test('throws the error', async () => {
-    await expect(selectAll(() => Promise.resolve({ data: null, error: { message: 'boom' } as never }))).rejects.toMatchObject({ message: 'boom' })
-  })
 })
 
 describe('row mapping', () => {
@@ -203,6 +179,15 @@ describe('mutations', () => {
     state.rpc = { data: null, error: { message: 'ใส่ยอดเดือนให้ถูก' } }
     expect(await importIncome([{ storyId: 's1', month: 'x', amount: 1 }])).toBeNull()
     expect(toastError).toHaveBeenCalledWith('ใส่ยอดเดือนให้ถูก')
+  })
+
+  test('fetchIncomeMonths reads live rows for all months and skips the query when empty', async () => {
+    state.read = { data: [{ id: 'i1', team_id: 't1', story_id: 's1', month: '2026-02', amount: '10' }], error: null }
+    expect(await fetchIncomeMonths([])).toEqual([])
+    expect(calls).toHaveLength(0)
+    expect(await fetchIncomeMonths(['2026-02', '2026-03'])).toEqual([{ id: 'i1', teamId: 't1', storyId: 's1', month: '2026-02', amount: 10 }])
+    expect(calls).toContain('in(month,["2026-02","2026-03"])')
+    expect(calls).toContain('is(deleted_at,null)')
   })
 
   test('setIncome: blank becomes 0', async () => {

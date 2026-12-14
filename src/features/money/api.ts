@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import type { PostgrestError } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import type { PostgrestError } from '@supabase/supabase-js'
+import { selectAll, trashSince } from '@/lib/supabaseQuery'
 import type { Database } from '@/lib/database.types'
 import { fail, inv, NO_RIGHTS, type PgError } from '@/features/work/api'
 import type { CoinPack, CoinPlatform, CoinUse, Expense, ExpenseInput, Income } from './types'
@@ -13,22 +14,6 @@ export const moneyKeys = {
   usage: (month: string) => ['coinUsage', month] as const,
   totals: ['coinUsage', 'totals'] as const,
   income: (month: string) => ['income', month] as const,
-}
-
-const PAGE = 1000
-
-/** PostgREST caps a response at 1000 rows: page with .range() until a short page. */
-export async function selectAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: PostgrestError | null }>,
-): Promise<T[]> {
-  const all: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1)
-    if (error) throw error
-    const rows = data ?? []
-    all.push(...rows)
-    if (rows.length < PAGE) return all
-  }
 }
 
 const num = (v: unknown): number => Number(v)
@@ -107,9 +92,6 @@ export function useExpenses(): UseQueryResult<Expense[]> {
     },
   })
 }
-
-/** The 30-day trash window start (shared by the trash queries). */
-export const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
 
 /** Expenses deleted in the last 30 days, newest deletion first. RLS lets everyone read; the page filters by who may restore. */
 export function useDeletedExpenses(): UseQueryResult<Expense[]> {
@@ -239,6 +221,21 @@ export function useIncome(month: string): UseQueryResult<Income[]> {
       return ((data ?? []) as unknown as IncomeRow[]).map(mapIncome)
     },
   })
+}
+
+/** Live income rows for the given months (the import needs every month it will touch). */
+export async function fetchIncomeMonths(months: string[]): Promise<Income[]> {
+  if (months.length === 0) return []
+  const rows = await selectAll<IncomeRow>((from, to) =>
+    supabase
+      .from('income')
+      .select('id, team_id, story_id, month, amount')
+      .in('month', months)
+      .is('deleted_at', null)
+      .order('id')
+      .range(from, to) as unknown as PromiseLike<{ data: IncomeRow[] | null; error: PostgrestError | null }>,
+  )
+  return rows.map(mapIncome)
 }
 
 // ── Mutation plumbing ───────────────────────────────────────────────────────

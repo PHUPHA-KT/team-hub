@@ -3,7 +3,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/database.types'
 import { fail, inv, NO_RIGHTS, storyColumns, type PgError, type StoryInput } from '@/features/work/api'
-import { selectAll, trashSince } from '@/features/money/api'
+import { selectAll, trashSince } from '@/lib/supabaseQuery'
 import type { DayName } from '@/features/work/types'
 import type { ScheduleStatus } from '@/lib/newstory/schedule'
 import type {

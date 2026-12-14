@@ -12,11 +12,13 @@ interface Props {
   rows: IncomeRow[]
   orphans: Income[]
   teamName: (id: string) => string
+  canEdit: (r: IncomeRow) => boolean
+  orphanCode: (storyId: string) => string
   showTeam: boolean
   onSave: (storyId: string, amount: number | null) => void
 }
 
-export function IncomeTable({ rows, orphans, teamName, showTeam, onSave }: Props) {
+export function IncomeTable({ rows, orphans, teamName, showTeam, canEdit, orphanCode, onSave }: Props) {
   const inputs = useRef<(HTMLInputElement | null)[]>([])
 
   function commit(r: IncomeRow, el: HTMLInputElement) {
@@ -60,6 +62,9 @@ export function IncomeTable({ rows, orphans, teamName, showTeam, onSave }: Props
                 {showTeam && <small className="ml-1 text-muted-foreground">{teamName(r.teamId)}</small>}
               </td>
               <td className="px-3 py-2 text-right">
+                {!canEdit(r) ? (
+                  <span aria-label={`รายได้ ${r.story.code}`}>{r.amount ? money(r.amount) : '-'}</span>
+                ) : (
                 <input
                   type="number"
                   step="any"
@@ -81,6 +86,7 @@ export function IncomeTable({ rows, orphans, teamName, showTeam, onSave }: Props
                     else e.currentTarget.blur()
                   }}
                 />
+                )}
               </td>
               <td className="px-3 py-2 text-right" title={r.cost ? `${r.coins} เหรียญ` : undefined}>{r.cost ? money(r.cost) : '-'}</td>
               <td className="px-3 py-2 text-right" style={tone(r.profit)}>{r.amount || r.cost ? money(r.profit) : '-'}</td>
@@ -88,7 +94,7 @@ export function IncomeTable({ rows, orphans, teamName, showTeam, onSave }: Props
           ))}
           {orphans.map((o) => (
             <tr key={o.id} className="border-t">
-              <td className="px-3 py-2"><b>{o.storyId.slice(0, 8)}</b> <small className="text-muted-foreground">(ลบจากงานประจำแล้ว)</small></td>
+              <td className="px-3 py-2"><b>{orphanCode(o.storyId)}</b> <small className="text-muted-foreground">(ลบจากงานประจำแล้ว)</small></td>
               <td className="px-3 py-2 text-right">{money(o.amount)}</td>
               <td className="px-3 py-2 text-right">-</td>
               <td className="px-3 py-2 text-right">{money(o.amount)}</td>

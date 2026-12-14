@@ -8,6 +8,7 @@ import { meOf } from '@/features/newstory/fixtures'
 import type { CoinPlatform, CoinUse, Expense, Income } from '@/features/money/types'
 import type { Story } from '@/features/work/types'
 import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
+import { bangkokMonthKey } from '@/lib/work/time'
 import { IncomePage } from './IncomePage'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -19,13 +20,17 @@ vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 const team = (id: string, name: string): Team => ({ id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0, members: [] })
 vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team('t1', 'ทีม1'), team('t2', 'ทีม2')] }) }))
 
-const state: { stories: Story[]; income: Income[]; usage: CoinUse[]; expenses: Expense[]; platforms: CoinPlatform[] } = {
-  stories: [], income: [], usage: [], expenses: [], platforms: [],
+const state: { deleted: Story[]; stories: Story[]; income: Income[]; usage: CoinUse[]; expenses: Expense[]; platforms: CoinPlatform[] } = {
+  deleted: [], stories: [], income: [], usage: [], expenses: [], platforms: [],
 }
-vi.mock('@/features/work/api', () => ({ useStories: () => ({ data: state.stories }) }))
+vi.mock('@/features/work/api', () => ({
+  useStories: () => ({ data: state.stories }),
+  useDeletedStories: () => ({ data: state.deleted }),
+}))
 const api = vi.hoisted(() => ({
   setIncome: vi.fn((..._a: unknown[]) => Promise.resolve(true)),
   importIncome: vi.fn((..._a: unknown[]) => Promise.resolve(1)),
+  fetchIncomeMonths: vi.fn((..._a: unknown[]) => Promise.resolve([] as Income[])),
 }))
 vi.mock('@/features/money/api', () => ({
   ...api,
@@ -53,6 +58,8 @@ const use = (o: Partial<CoinUse>): CoinUse => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  api.fetchIncomeMonths.mockImplementation(() => Promise.resolve(state.income))
+  state.deleted = []
   meState.data = meOf({ userId: 'u', isAdmin: true })
   state.stories = [
     story({ id: 's2', code: '18-10' }),
@@ -134,6 +141,46 @@ describe('IncomePage', () => {
     setup()
     expect(screen.getByText('(ลบจากงานประจำแล้ว)')).toBeTruthy()
     expect(screen.getByText('รวม 3 เรื่อง')).toBeTruthy()
+    expect(screen.queryByText('gone')).toBeNull()
+    expect(screen.getByText('—')).toBeTruthy()
+  })
+
+  test('a deleted story orphan shows its code', () => {
+    state.income = [...state.income, { id: 'i2', teamId: 't1', storyId: 'gone', month: '2026-03', amount: 500 }]
+    state.deleted = [story({ id: 'gone', code: '77-7' })]
+    setup()
+    expect(screen.getByText('77-7')).toBeTruthy()
+  })
+
+  test('a story moved to another team with old-team income is a normal row for the old team lead', async () => {
+    meState.data = meOf({ userId: 'u', isAdmin: false, teams: [{ teamId: 't1', role: 'lead' }] } as never)
+    state.stories = [story({ id: 's9', code: '55-5', teamId: 't2' })]
+    state.income = [{ id: 'i9', teamId: 't1', storyId: 's9', month: '2026-03', amount: 800 }]
+    state.usage = []
+    setup()
+    expect(screen.queryByText('(ลบจากงานประจำแล้ว)')).toBeNull()
+    const row = bodyRows()[0]!
+    expect(row.textContent).toContain('55-5')
+    const input = within(row).getByLabelText('รายได้ 55-5') as HTMLInputElement
+    expect(input.value).toBe('800')
+    await userEvent.clear(input)
+    await userEvent.type(input, '900')
+    await userEvent.tab()
+    expect(api.setIncome).toHaveBeenCalledWith('s9', '2026-03', 900)
+  })
+
+  test('a story of a team the user does not lead is read-only even when shown', () => {
+    meState.data = meOf({ userId: 'u', isAdmin: false, teams: [{ teamId: 't1', role: 'lead' }] } as never)
+    state.stories = [story({ id: 's8', code: '44-4', teamId: 't2' })]
+    state.income = [{ id: 'i8', teamId: 't2', storyId: 's8', month: '2026-03', amount: 800 }]
+    state.usage = [use({ teamId: 't1', storyId: 's8', platform: 'ridi' })]
+    setup()
+    expect(bodyRows()[0]!.querySelector('input')).toBeNull()
+  })
+
+  test('an invalid ?m= falls back to the current month', () => {
+    setup('/income?m=2026-13')
+    expect((screen.getByLabelText('เดือน') as HTMLInputElement).value).toBe(bangkokMonthKey())
   })
 
   test('import confirms then calls importIncome with changed items', async () => {
@@ -147,6 +194,19 @@ describe('IncomePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
     await waitFor(() => expect(api.importIncome).toHaveBeenCalledWith([{ storyId: 's2', code: '18-10', month: '2026-03', amount: 2000, changed: true }]))
     expect(toast.success).toHaveBeenCalledWith('นำเข้าแล้ว 1 เรื่อง')
+    expect(api.fetchIncomeMonths).toHaveBeenCalledWith(['2026-03'])
+  })
+
+  test('import uses the RPC count in the toast and existing rows of the imported month for changed', async () => {
+    api.importIncome.mockResolvedValueOnce(3)
+    api.fetchIncomeMonths.mockResolvedValueOnce([{ id: 'x', teamId: 't1', storyId: 's2', month: '2026-02', amount: 2000 }])
+    excel.readSheet.mockResolvedValueOnce([['เดือน', 'รหัส', 'รายได้'], ['2026-02', '18-10', 2000], ['2026-02', '18-9', 10]])
+    setup()
+    fireEvent.change(screen.getByTestId('income-file'), { target: { files: [new File(['x'], 'in.xlsx')] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'ตกลง' }))
+    await waitFor(() => expect(api.importIncome).toHaveBeenCalled())
+    expect(api.importIncome).toHaveBeenCalledWith([{ storyId: 's1', code: '18-9', month: '2026-02', amount: 10, changed: true }])
+    expect(toast.success).toHaveBeenCalledWith('นำเข้าแล้ว 3 เรื่อง')
   })
 
   test('import with no header errors', async () => {

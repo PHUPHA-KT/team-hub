@@ -5,17 +5,18 @@ import { Button } from '@/components/ui/button'
 import { useTeams } from '@/features/admin/teams/api'
 import { useMe, type Me } from '@/features/auth/useMe'
 import {
-  importIncome, setIncome, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses, useIncome,
+  fetchIncomeMonths, importIncome, setIncome, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses, useIncome,
 } from '@/features/money/api'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
-import { useStories } from '@/features/work/api'
+import { useDeletedStories, useStories } from '@/features/work/api'
 import { coinStats, storyCoinCost } from '@/lib/money/coins'
 import { money, monthLabel, shiftMonth } from '@/lib/money/format'
-import { incomeRows, teamIncomeCard } from '@/lib/money/income'
+import { incomeRows, teamIncomeCard, type IncomeRow } from '@/lib/money/income'
 import { importConfirmText, incomeExportRows, planIncomeImport } from '@/lib/money/sheet'
-import { isLeadOf } from '@/lib/permissions'
+import { canRestoreTeamRow, isLeadOf } from '@/lib/permissions'
 import { bangkokMonthKey } from '@/lib/work/time'
 import { downloadXlsx, readSheet } from './excel'
+import type { Income } from '@/features/money/types'
 import { IncomeTable } from './IncomeTable'
 
 const selectCls = 'h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -30,13 +31,14 @@ export function IncomePage() {
 function IncomeView({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams()
   const rawM = params.get('m')
-  const month = rawM && /^\d{4}-\d{2}$/.test(rawM) ? rawM : bangkokMonthKey()
+  const month = rawM && /^\d{4}-(0[1-9]|1[0-2])$/.test(rawM) ? rawM : bangkokMonthKey()
   const [teamFilter, setTeamFilter] = useState('')
   const [showAll, setShowAll] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const confirm = useConfirm()
 
   const { data: allStories = [] } = useStories(null)
+  const { data: deletedStories = [] } = useDeletedStories()
   const { data: teams = [] } = useTeams()
   const { data: income = [] } = useIncome(month)
   const { data: usage = [] } = useCoinUsage(month)
@@ -51,12 +53,16 @@ function IncomeView({ me }: { me: Me }) {
 
   const stats = coinStats(expenses, totals, platforms)
   const { rows, orphans } = incomeRows({
-    stories: allStories.filter((s) => isLeadOf(me, s.teamId)),
+    stories: allStories,
     income,
     cost: storyCoinCost(usage, stats),
     teamOk,
     showAll,
   })
+
+  const incomeTeam = new Map(income.map((i) => [i.storyId, i.teamId]))
+  const canEdit = (r: IncomeRow) => canRestoreTeamRow(me, incomeTeam.get(r.story.id) ?? r.story.teamId)
+  const deletedCode = new Map(deletedStories.map((s) => [s.id, s.code]))
 
   function setMonth(m: string) {
     setParams((p) => {
@@ -87,10 +93,27 @@ function IncomeView({ me }: { me: Me }) {
       toast.error(e instanceof Error ? e.message : 'อ่านไฟล์ไม่ได้')
       return
     }
+    const first = planIncomeImport(sheet, {
+      stories: allStories,
+      canLead: (t) => isLeadOf(me, t),
+      existing: [],
+      fallbackMonth: month,
+    })
+    if ('error' in first) {
+      toast.error('ไม่พบหัวตาราง — ต้องมีคอลัมน์ "รหัส" และ "รายได้"')
+      return
+    }
+    let existing: Income[]
+    try {
+      existing = await fetchIncomeMonths(first.months)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'อ่านยอดเดิมไม่ได้')
+      return
+    }
     const plan = planIncomeImport(sheet, {
       stories: allStories,
       canLead: (t) => isLeadOf(me, t),
-      existing: income,
+      existing,
       fallbackMonth: month,
     })
     if ('error' in plan) {
@@ -105,7 +128,7 @@ function IncomeView({ me }: { me: Me }) {
     const changed = plan.items.filter((i) => i.changed)
     const n = await importIncome(changed)
     if (n === null) return
-    toast.success(`นำเข้าแล้ว ${changed.length} เรื่อง`)
+    toast.success(`นำเข้าแล้ว ${n} เรื่อง`)
     if (plan.months.length === 1) setMonth(plan.months[0]!)
   }
 
@@ -172,6 +195,8 @@ function IncomeView({ me }: { me: Me }) {
       <IncomeTable
         rows={rows}
         orphans={orphans}
+        canEdit={canEdit}
+        orphanCode={(id) => deletedCode.get(id) ?? '—'}
         teamName={teamName}
         showTeam={!teamFilter && visibleTeams.length > 1}
         onSave={(id, v) => void setIncome(id, month, v)}
