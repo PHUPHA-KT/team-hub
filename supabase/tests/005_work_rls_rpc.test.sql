@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(130);
+select plan(143);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -244,13 +244,37 @@ select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002',
 select is((select coalesce(dropped, 'none') || '|' || lc_found::text || '|' || coalesce(lc_checked_at::text, 'none')
   from public.stories where id = 'd0000000-0000-0000-0000-000000000002'), 'none|false|none', 'lc_undo restored the fields');
 select lives_ok($$select public.lc_check('d0000000-0000-0000-0000-000000000002', false)$$, 'not found check');
-select throws_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002',
+select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002',
   '{"lc_checked_at":null,"lc_checked_by":null,"lc_found":false,"dropped":"ended"}')$$,
-  'P0001', 'ไม่มีสิทธิ์ในทีมนี้', 'member cannot forge a drop through lc_undo');
+  'undo with a forged snapshot succeeds but restores the stored one');
+select is((select coalesce(dropped, 'none') from public.stories where id = 'd0000000-0000-0000-0000-000000000002'),
+  'none', 'forged dropped value ignored');
 select lives_ok($$select public.lc_check('d0000000-0000-0000-0000-000000000002', true)$$, 'found again');
 select act_as('lead1@test.local');
 select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002',
   '{"lc_checked_at":null,"lc_checked_by":null,"lc_found":false,"dropped":null}')$$, 'lead can undo any LC check');
+
+-- lc_undo ignores a forged client snapshot (member1)
+select act_as('member1@test.local');
+select lives_ok($$select public.lc_check('d0000000-0000-0000-0000-000000000002', true)$$, 'forge setup: lc_check');
+select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002',
+  '{"lc_checked_at":"2099-01-01T00:00:00Z","lc_checked_by":"b0000000-0000-0000-0000-000000000002","lc_found":true,"dropped":"finished"}')$$,
+  'forged undo does not raise');
+select is((select coalesce(dropped, 'none') || '|' || coalesce(lc_checked_at::text, 'none') || '|' || coalesce(lc_checked_by::text, 'none')
+  from public.stories where id = 'd0000000-0000-0000-0000-000000000002'), 'none|none|none',
+  'forged dropped/checked_at/checked_by ignored; real snapshot restored');
+select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000002', '{}')$$, 'second undo is a no-op');
+-- a lead's drop survives a member lc_check + undo
+select act_as('lead1@test.local');
+select lives_ok($$update public.stories set dropped = 'ended' where id = 'd0000000-0000-0000-0000-000000000004'$$,
+  'lead drops a story as ended');
+select act_as('member1@test.local');
+select lives_ok($$select public.lc_check('d0000000-0000-0000-0000-000000000004', true)$$, 'member lc_check on dropped story');
+select is((select dropped from public.stories where id = 'd0000000-0000-0000-0000-000000000004'), 'lc', 'lc_check sets lc');
+select lives_ok($$select public.lc_undo('d0000000-0000-0000-0000-000000000004', '{"dropped":null}')$$, 'member undo');
+select is((select dropped from public.stories where id = 'd0000000-0000-0000-0000-000000000004'), 'ended',
+  'undo restores the lead drop from the stored snapshot');
+select act_as('lead1@test.local');
 
 -- ── lead1 : story writes and guards ─────────────────────────────────────────
 with u as (update public.stories set name = 'หัวหน้าแก้' where id = 'd0000000-0000-0000-0000-000000000001' returning 1)
@@ -362,6 +386,19 @@ select act_as('member1@test.local');
 select throws_ok($$select public.move_person_team('b0000000-0000-0000-0000-000000000003',
   'c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002')$$,
   'P0001', 'เฉพาะหัวหน้าทีม', 'member cannot move a person');
+-- a lead of both teams (set up as postgres)
+reset role;
+insert into public.team_members (team_id, person_id, role)
+values ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'lead');
+select act_as('lead1@test.local');
+select lives_ok($$select public.move_person_team('b0000000-0000-0000-0000-000000000006',
+  'c0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000002')$$, 'dual lead moves a member');
+select is((select team_id::text || '|' || role from public.team_members
+  where person_id = 'b0000000-0000-0000-0000-000000000006'),
+  'c0000000-0000-0000-0000-000000000002|member', 'member moved');
+select throws_ok($$select public.move_person_team('b0000000-0000-0000-0000-000000000004',
+  'c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001')$$,
+  'P0001', 'เฉพาะหัวหน้าทีม', 'dual lead cannot move a co-lead');
 select act_as('admin@test.local');
 select throws_ok($$select public.move_person_team('b0000000-0000-0000-0000-000000000003',
   'c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001')$$,

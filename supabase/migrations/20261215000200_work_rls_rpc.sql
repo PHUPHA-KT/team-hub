@@ -104,6 +104,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ── stories ─────────────────────────────────────────────────────────────────
+-- Server-side snapshot taken by lc_check, used by lc_undo (never trust a client-supplied snapshot).
+alter table public.stories add column lc_prev jsonb;
+
 create policy stories_select on public.stories for select to authenticated
   using (public.is_admin() or public.is_backup() or public.is_in_team(team_id) or public.is_lead_anywhere());
 create policy stories_insert on public.stories for insert to authenticated
@@ -408,42 +411,40 @@ begin
     into v_prev from public.stories where id = p_story for update;
   update public.stories
   set lc_checked_at = now(), lc_checked_by = public.my_person_id(), lc_found = coalesce(p_found, false),
-      dropped = case when coalesce(p_found, false) then 'lc' else dropped end
+      dropped = case when coalesce(p_found, false) then 'lc' else dropped end,
+      lc_prev = v_prev
   where id = p_story;
   return v_prev;
 end;
 $$;
 
+-- Restores the snapshot stored by lc_check. p_prev is accepted for API compatibility but ignored:
+-- a client-supplied snapshot could forge drops, timestamps or the checker.
 create function public.lc_undo(p_story uuid, p_prev jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 declare
   v_team uuid;
   v_cur public.stories;
-  v_lead boolean;
-  v_dropped text;
+  v_prev jsonb;
 begin
   v_team := public.assert_can_work(p_story);
-  if p_prev is null or jsonb_typeof(p_prev) <> 'object' then
-    raise exception 'ข้อมูลเลิกทำไม่ถูกต้อง' using errcode = 'P0001';
-  end if;
   select * into v_cur from public.stories where id = p_story for update;
-  v_lead := public.is_admin() or public.is_lead_of(v_team);
-  if not v_lead and not (
-    v_cur.lc_checked_by is not distinct from public.my_person_id() and v_cur.lc_checked_by is not null
+  if v_cur.lc_prev is null then
+    return; -- nothing to undo (already undone)
+  end if;
+  if not (public.is_admin() or public.is_lead_of(v_team)) and not (
+    v_cur.lc_checked_by is not null and v_cur.lc_checked_by = public.my_person_id()
     and v_cur.lc_checked_at > now() - interval '10 minutes'
   ) then
     raise exception 'ไม่มีสิทธิ์ในทีมนี้' using errcode = 'P0001';
   end if;
-  v_dropped := p_prev ->> 'dropped';
-  -- A member may only undo an LC drop (or leave dropped as it is); they cannot forge another drop.
-  if not v_lead and v_dropped is distinct from v_cur.dropped and v_cur.dropped is distinct from 'lc' then
-    raise exception 'ไม่มีสิทธิ์ในทีมนี้' using errcode = 'P0001';
-  end if;
+  v_prev := v_cur.lc_prev;
   update public.stories
-  set lc_checked_at = nullif(p_prev ->> 'lc_checked_at', '')::timestamptz,
-      lc_checked_by = nullif(p_prev ->> 'lc_checked_by', '')::uuid,
-      lc_found = coalesce((p_prev ->> 'lc_found')::boolean, false),
-      dropped = v_dropped
+  set lc_checked_at = nullif(v_prev ->> 'lc_checked_at', '')::timestamptz,
+      lc_checked_by = nullif(v_prev ->> 'lc_checked_by', '')::uuid,
+      lc_found = coalesce((v_prev ->> 'lc_found')::boolean, false),
+      dropped = v_prev ->> 'dropped',
+      lc_prev = null
   where id = p_story;
 end;
 $$;
@@ -497,6 +498,10 @@ begin
   where team_id = p_from and person_id = p_person for update;
   if not found then
     raise exception 'คนนี้ไม่ได้อยู่ในทีมนี้' using errcode = 'P0001';
+  end if;
+  -- Phase-1 rule: a non-admin lead may only move a member, or themselves.
+  if not public.is_admin() and v_role <> 'member' and p_person is distinct from public.my_person_id() then
+    raise exception 'เฉพาะหัวหน้าทีม' using errcode = 'P0001';
   end if;
   if exists (select 1 from public.team_members where team_id = p_to and person_id = p_person) then
     delete from public.team_members where team_id = p_from and person_id = p_person;
