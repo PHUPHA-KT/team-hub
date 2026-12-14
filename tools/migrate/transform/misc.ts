@@ -1,6 +1,7 @@
 import { WEEKDAYS } from '@/lib/work/time'
 import type { ImportPayload, ImportReport, LegacySource } from '../types'
 import { isObj, isTs, isYmd, list, nm, noteUnmatched, tsOrNull, ymdOrNull } from './core'
+import { makeTeamResolver, type TeamResolver } from './teammap'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -71,10 +72,10 @@ export function buildExpenses(src: LegacySource, report: ImportReport): ImportPa
 
 export function buildCoinUsage(
   src: LegacySource,
-  ctx: { teams: ImportPayload['teams']; people: Set<string>; stories: ImportPayload['stories'] },
+  ctx: { teams: ImportPayload['teams']; people: Set<string>; stories: ImportPayload['stories']; teamResolver?: TeamResolver },
   report: ImportReport,
 ): ImportPayload['coinUsage'] {
-  const teamIds = new Set(ctx.teams.map((t) => t.legacyId))
+  const teamOf = ctx.teamResolver ?? makeTeamResolver(ctx.teams.map((t) => t.legacyId))
   const storyIds = new Set(ctx.stories.map((s) => s.legacyId))
   const out: ImportPayload['coinUsage'] = []
   const seenCoin = new Set<string>()
@@ -85,11 +86,12 @@ export function buildCoinUsage(
       continue
     }
     seenCoin.add(id)
-    const teamId = u.team === undefined || u.team === null ? '1' : String(u.team)
+    const rawTeam = u.team === undefined || u.team === null ? '1' : String(u.team)
+    const teamId = teamOf.resolve(rawTeam)
     const coins = num(u.coins)
     const platform = str(u.platform)
-    if (!teamIds.has(teamId)) {
-      report.skipped.push({ kind: 'coinUsage', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
+    if (teamId === null) {
+      report.skipped.push({ kind: 'coinUsage', legacyId: id, reason: `ไม่มีทีม ${rawTeam}` })
       continue
     }
     if (!PLATFORMS.has(platform) || coins === null || coins === 0 || !isYmd(u.date)) {
@@ -102,6 +104,7 @@ export function buildCoinUsage(
       if (ctx.people.has(by)) byPerson = by
       else noteUnmatched(report, 'coin_usage.by', by)
     }
+    teamOf.used(rawTeam)
     out.push({
       legacyId: id,
       teamLegacyId: teamId,
@@ -121,12 +124,13 @@ export function buildCoinUsage(
 /** Ruling 9: unknown story -> skipped; the last row per (story, month) wins. */
 export function buildIncome(
   src: LegacySource,
-  ctx: { teams: ImportPayload['teams']; stories: ImportPayload['stories'] },
+  ctx: { teams: ImportPayload['teams']; stories: ImportPayload['stories']; teamResolver?: TeamResolver },
   report: ImportReport,
 ): ImportPayload['income'] {
-  const teamIds = new Set(ctx.teams.map((t) => t.legacyId))
+  const teamOf = ctx.teamResolver ?? makeTeamResolver(ctx.teams.map((t) => t.legacyId))
   const storyIds = new Set(ctx.stories.map((s) => s.legacyId))
   const byKey = new Map<string, ImportPayload['income'][number]>()
+  const rawTeamOf = new Map<string, string>()
   const seenIncome = new Set<string>()
   for (const r of list(src.appdata, 'income')) {
     const id = str(r.id)
@@ -135,7 +139,8 @@ export function buildIncome(
       continue
     }
     seenIncome.add(id)
-    const teamId = r.team === undefined || r.team === null ? '1' : String(r.team)
+    const rawTeam = r.team === undefined || r.team === null ? '1' : String(r.team)
+    const teamId = teamOf.resolve(rawTeam)
     const story = str(r.storyId)
     const amount = num(r.amount)
     const month = str(r.month)
@@ -143,14 +148,16 @@ export function buildIncome(
       report.skipped.push({ kind: 'income', legacyId: id, reason: `ไม่มีเรื่อง ${story}` })
       continue
     }
-    if (!teamIds.has(teamId) || amount === null || amount === 0 || !MONTH.test(month)) {
+    if (teamId === null || amount === null || amount === 0 || !MONTH.test(month)) {
       report.skipped.push({ kind: 'income', legacyId: id, reason: 'ทีม ยอด หรือเดือนไม่ถูกต้อง' })
       continue
     }
     const key = `${story}|${month}`
     byKey.delete(key)
+    rawTeamOf.set(key, rawTeam)
     byKey.set(key, { legacyId: id, teamLegacyId: teamId, storyLegacyId: story, month, amount, createdAt: tsOrNull(r.at, report, `at ของรายได้ ${id}`) })
   }
+  for (const key of byKey.keys()) teamOf.used(rawTeamOf.get(key)!)
   const out = [...byKey.values()]
   return out
 }

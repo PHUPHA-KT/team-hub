@@ -21,6 +21,7 @@ export type ImportPayload = {
   dayLinksArchive: { savedAt: string; savedByName: string; links: { day: string; url: string; label: string }[] }[]
   expenses: { legacyId: string; platform: string; amount: number; date: string | null; note: string; coins: number | null; reimbursed: boolean }[]
   coinUsage: { legacyId: string; teamLegacyId: string; platform: string; coins: number; eps: string[]; storyLegacyId: string | null; date: string; note: string; byPerson: string | null; createdAt: string | null }[]
+  teamAliases: { legacyId: string; name: string }[]
   income: { legacyId: string; teamLegacyId: string; storyLegacyId: string; month: string; amount: number; createdAt: string | null }[]
 }
 
@@ -30,4 +31,5 @@ export type ImportReport = {
   renamedCodes: { legacyId: string; from: string; to: string }[]
   skipped: { kind: string; legacyId: string; reason: string }[]
   unmatchedNames: { field: string; name: string; count: number }[]
+  teamMapped: { legacyId: string; name: string; count: number }[]
 }

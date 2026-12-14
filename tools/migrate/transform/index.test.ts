@@ -42,7 +42,7 @@ describe('report counts', () => {
 
 describe('formatReport', () => {
   it('prints only non-empty sections', () => {
-    const r: ImportReport = { counts: {}, warnings: ['w1'], renamedCodes: [], skipped: [{ kind: 'income', legacyId: 'i3', reason: 'x' }], unmatchedNames: [] }
+    const r: ImportReport = { counts: {}, warnings: ['w1'], renamedCodes: [], skipped: [{ kind: 'income', legacyId: 'i3', reason: 'x' }], unmatchedNames: [], teamMapped: [] }
     const text = formatReport(r)
     expect(text).toContain('คำเตือน')
     expect(text).toContain('w1')

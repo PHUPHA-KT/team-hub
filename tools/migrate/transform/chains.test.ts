@@ -4,7 +4,7 @@ import { assignChains } from './chains'
 
 const empty = (): ImportPayload => ({
   version: 1, teams: [], people: [], stories: [], storyStatus: [], backlog: [], schedule: [], newStories: [],
-  ticks: [], teamNotes: [], dayLinks: [], dayLinksArchive: [], expenses: [], coinUsage: [], income: [],
+  ticks: [], teamNotes: [], dayLinks: [], dayLinksArchive: [], expenses: [], coinUsage: [], income: [], teamAliases: [],
 })
 const st = (legacyId: string, code: string) =>
   ({ legacyId, teamLegacyId: '1', person: null, code, name: 'n', origName: '', link: '', gdrive: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null, lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null, lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, chainId: '' }) satisfies ImportPayload['stories'][number]

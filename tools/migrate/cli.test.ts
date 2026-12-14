@@ -187,3 +187,31 @@ describe('dbClientConfig', () => {
     expect(n).not.toHaveProperty('options')
   })
 })
+
+describe('TEAM_MAP', () => {
+  const withCard = (t: ReturnType<typeof setup>) => {
+    t.files['in.json'] = JSON.stringify({
+      keys: { appdata: { value: { teams: [{ id: 1, name: 'ทีมหนึ่ง', members: ['คนเอ'] }], recurring_stories: [{ id: 'r9', code: '18-109', day: 'จันทร์', team: 2 }] } }, split_next: { value: '1' } },
+    })
+  }
+  it('is read from env and passed into the payload', async () => {
+    const t = setup(['a@example.test', 'pw', 'yes'])
+    withCard(t)
+    t.io.env = { ...t.io.env, TEAM_MAP: '2:ทีม 2' }
+    expect(await runCli(['import', 'in.json'], t.io)).toBe(0)
+    const p = (t.rpcs[0]!.args as { p: { stories: { teamLegacyId: string }[]; teamAliases: unknown[] } }).p
+    expect(p.stories[0]!.teamLegacyId).toBe('alias:ทีม 2')
+    expect(p.teamAliases).toEqual([{ legacyId: 'alias:ทีม 2', name: 'ทีม 2' }])
+    expect(t.out.join('\n')).toContain('2 -> ทีม 2 (1 รายการ)')
+  })
+  it('malformed -> exit 1 before anything happens', async () => {
+    const t = setup(['a@example.test', 'pw', 'yes'])
+    t.io.env = { ...t.io.env, TEAM_MAP: '2' }
+    expect(await runCli(['import', 'in.json'], t.io)).toBe(1)
+    expect(t.out.join('\n')).toContain('TEAM_MAP')
+    expect(t.rpcs).toEqual([])
+    expect(t.connects).toEqual([])
+    expect(t.prompts).toEqual([])
+    expect(Object.keys(t.files)).toEqual(['in.json'])
+  })
+})

@@ -1,11 +1,12 @@
 import { epKey } from '@/lib/work/episodes'
 import { DAY_ORDER, EXCLUSIVE_DAYS, weekStart, weekStartOf } from '@/lib/work/time'
 import type { ImportPayload, ImportReport, LegacySource } from '../types'
+import { makeTeamResolver, type TeamResolver } from './teammap'
 
 type Obj = Record<string, unknown>
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export const newReport = (): ImportReport => ({ counts: {}, warnings: [], renamedCodes: [], skipped: [], unmatchedNames: [] })
+export const newReport = (): ImportReport => ({ counts: {}, warnings: [], renamedCodes: [], skipped: [], unmatchedNames: [], teamMapped: [] })
 
 /** Trimmed NFC name; non-strings and blanks give ''. */
 export const nm = (v: unknown): string => (typeof v === 'string' ? v.normalize('NFC').trim() : '')
@@ -132,9 +133,10 @@ export function buildStories(
   src: LegacySource,
   now: Date,
   report: ImportReport,
+  teamResolver?: TeamResolver,
 ): Pick<ImportPayload, 'stories' | 'storyStatus' | 'backlog'> {
   const a = src.appdata
-  const teamIds = new Set(list(a, 'teams').map((t) => String(t.id)))
+  const teams = teamResolver ?? makeTeamResolver(list(a, 'teams').map((t) => String(t.id)))
   const people = new Set(collectPeople(src))
   const week = src.lastResetWeek ?? weekStart(now)
   if (week !== weekStart(now)) report.warnings.push(`สถานะเป็นของสัปดาห์ ${week} ไม่ใช่สัปดาห์นี้`)
@@ -162,9 +164,10 @@ export function buildStories(
       continue
     }
     seenStory.add(id)
-    const teamId = s.team === undefined || s.team === null ? '1' : String(s.team)
-    if (!teamIds.has(teamId)) {
-      report.skipped.push({ kind: 'story', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
+    const rawTeam = s.team === undefined || s.team === null ? '1' : String(s.team)
+    const teamId = teams.resolve(rawTeam)
+    if (teamId === null) {
+      report.skipped.push({ kind: 'story', legacyId: id, reason: `ไม่มีทีม ${rawTeam}` })
       continue
     }
     let storyName = str(s.name)
@@ -210,6 +213,7 @@ export function buildStories(
       chainId: '',
     }
     stories.push(out)
+    teams.used(rawTeam)
     kept.push({ out, src: s })
 
     // weekly status (data shape §4.3)

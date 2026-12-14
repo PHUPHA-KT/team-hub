@@ -3,6 +3,7 @@ import { assignChains } from './chains'
 import { buildStories, buildTeamsAndPeople, list, newReport } from './core'
 import { buildCoinUsage, buildDayLinks, buildExpenses, buildIncome, buildTeamNotes } from './misc'
 import { buildNewStories, buildSchedule } from './newstories'
+import { makeTeamResolver, type TeamMap } from './teammap'
 
 /** The single place that names the report count keys (they match the import_legacy RPC and the DataPage rows). */
 const COUNT_KEYS: Record<string, string> = {
@@ -17,7 +18,7 @@ const COUNT_KEYS: Record<string, string> = {
   coinUsage: 'coin_usage',
 }
 
-export function buildPayload(src: LegacySource, now: Date): { payload: ImportPayload; report: ImportReport } {
+export function buildPayload(src: LegacySource, now: Date, opts: { teamMap?: TeamMap } = {}): { payload: ImportPayload; report: ImportReport } {
   const report = newReport()
   if (src.format === 'export') {
     if (Object.keys(src.splitNext).length === 0) report.warnings.push('ไม่มี split_next ในไฟล์')
@@ -26,9 +27,10 @@ export function buildPayload(src: LegacySource, now: Date): { payload: ImportPay
   }
   const { teams, people } = buildTeamsAndPeople(src, report)
   const names = new Set(people.map((p) => p.name))
-  const { stories, storyStatus, backlog } = buildStories(src, now, report)
+  const teamResolver = makeTeamResolver(teams.map((t) => t.legacyId), opts.teamMap)
+  const { stories, storyStatus, backlog } = buildStories(src, now, report, teamResolver)
   const schedule = buildSchedule(src, names, report)
-  const { newStories, ticks } = buildNewStories(src, { teams, people: names, stories, schedule }, now, report)
+  const { newStories, ticks } = buildNewStories(src, { teams, people: names, stories, schedule, teamResolver }, now, report)
   const { dayLinks, dayLinksArchive } = buildDayLinks(src, report)
   const payload: ImportPayload = {
     version: 1,
@@ -44,12 +46,15 @@ export function buildPayload(src: LegacySource, now: Date): { payload: ImportPay
     dayLinks,
     dayLinksArchive,
     expenses: buildExpenses(src, report),
-    coinUsage: buildCoinUsage(src, { teams, people: names, stories }, report),
-    income: buildIncome(src, { teams, stories }, report),
+    coinUsage: buildCoinUsage(src, { teams, people: names, stories, teamResolver }, report),
+    income: buildIncome(src, { teams, stories, teamResolver }, report),
+    teamAliases: [],
   }
+  payload.teamAliases = teamResolver.aliases()
+  report.teamMapped = teamResolver.usage()
   assignChains(payload, list(src.appdata, 'new_story_history'))
   for (const [k, v] of Object.entries(payload)) {
-    if (Array.isArray(v)) report.counts[COUNT_KEYS[k] ?? k] = v.length
+    if (Array.isArray(v) && k !== 'teamAliases') report.counts[COUNT_KEYS[k] ?? k] = v.length
   }
   return { payload, report }
 }
@@ -63,6 +68,8 @@ export function formatReport(report: ImportReport): string {
     sections.push(['โค้ดที่ถูกเปลี่ยนชื่อ (ซ้ำ)', ...report.renamedCodes.map((r) => `  - ${r.legacyId}: ${r.from} -> ${r.to}`)].join('\n'))
   if (report.skipped.length)
     sections.push(['รายการที่ข้าม', ...report.skipped.map((s) => `  - ${s.kind} ${s.legacyId}: ${s.reason}`)].join('\n'))
+  if (report.teamMapped.length)
+    sections.push(['ทีมที่ map ไปทีมในเว็บใหม่', ...report.teamMapped.map((m) => `  ${m.legacyId} -> ${m.name} (${m.count} รายการ)`)].join('\n'))
   if (report.unmatchedNames.length)
     sections.push(['ชื่อที่ไม่ตรงกับสมาชิก', ...report.unmatchedNames.map((u) => `  - ${u.field}: ${u.name} (${u.count} ครั้ง)`)].join('\n'))
   return sections.join('\n\n')

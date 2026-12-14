@@ -7,6 +7,7 @@ import { fetchLegacy } from './legacy'
 import { ask } from './prompt'
 import { parseSource } from './source'
 import { buildPayload, formatReport } from './transform'
+import { parseTeamMap } from './transform/teammap'
 
 export type CliIo = {
   readFile(path: string): Promise<string>
@@ -46,9 +47,9 @@ async function signIn(io: CliIo, urlKey: string, anonKey: string, who: string): 
   return client
 }
 
-async function plan(io: CliIo, file: string): Promise<{ payload: ReturnType<typeof buildPayload>['payload']; text: string }> {
+async function plan(io: CliIo, file: string, teamMap: Record<string, string>): Promise<{ payload: ReturnType<typeof buildPayload>['payload']; text: string }> {
   const src = parseSource(JSON.parse(await io.readFile(file)) as unknown)
-  const { payload, report } = buildPayload(src, io.now())
+  const { payload, report } = buildPayload(src, io.now(), { teamMap })
   const text = formatReport(report)
   await io.writeFile(REPORT_FILE, text)
   io.print(text)
@@ -125,12 +126,13 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
       io.print(`บันทึกแล้ว: ${RAW_FILE}`)
       return 0
     }
+    const teamMap = cmd === 'plan' || cmd === 'import' ? parseTeamMap(io.env?.TEAM_MAP) : {}
     if (cmd === 'plan') {
-      await plan(io, file)
+      await plan(io, file, teamMap)
       return 0
     }
     if (cmd === 'import') {
-      const { payload } = await plan(io, file)
+      const { payload } = await plan(io, file, teamMap)
       const client = await signIn(io, 'NEW_URL', 'NEW_ANON_KEY', 'แอดมินเว็บใหม่')
       if (!client) return 1
       if ((await io.prompt('พิมพ์ yes เพื่อย้าย: ')).trim() !== 'yes') {

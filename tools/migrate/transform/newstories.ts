@@ -1,5 +1,6 @@
 import type { ImportPayload, ImportReport, LegacySource } from '../types'
 import { isObj, isTs, list, monthDays, nm, noteUnmatched, storyDays, tsOrNull, ymdOrNull } from './core'
+import { makeTeamResolver, type TeamResolver } from './teammap'
 
 type Obj = Record<string, unknown>
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -37,12 +38,12 @@ type Split = NonNullable<ImportPayload['newStories'][number]['split']>
 
 export function buildNewStories(
   src: LegacySource,
-  ctx: { teams: ImportPayload['teams']; people: Set<string>; stories: ImportPayload['stories']; schedule: ImportPayload['schedule'] },
+  ctx: { teams: ImportPayload['teams']; people: Set<string>; stories: ImportPayload['stories']; schedule: ImportPayload['schedule']; teamResolver?: TeamResolver },
   now: Date,
   report: ImportReport,
 ): Pick<ImportPayload, 'newStories' | 'ticks'> {
   const a = src.appdata
-  const teamIds = new Set(ctx.teams.map((t) => t.legacyId))
+  const teamRes = ctx.teamResolver ?? makeTeamResolver(ctx.teams.map((t) => t.legacyId))
   const storyIds = new Set(ctx.stories.map((s) => s.legacyId))
   const scheduleIds = new Set(ctx.schedule.map((s) => s.legacyId))
   const storyByCode = new Map<string, string>()
@@ -51,7 +52,7 @@ export function buildNewStories(
   for (const h of list(a, 'new_story_history')) if (typeof h.id === 'string') history.set(h.id, h)
   const nowIso = now.toISOString()
 
-  const teamOf = (v: unknown) => (v === undefined || v === null ? '1' : String(v))
+  const rawTeamOf = (v: unknown) => (v === undefined || v === null ? '1' : String(v))
 
   const buildSplit = (raw: unknown): Split | null => {
     if (!isObj(raw)) return null
@@ -101,13 +102,14 @@ export function buildNewStories(
 
   for (const c of list(a, 'new_stories')) {
     const id = str(c.id)
-    const teamId = teamOf(c.team)
+    const rawTeam = rawTeamOf(c.team)
+    const teamId = teamRes.resolve(rawTeam)
     if (id === '' || seen.has(id)) {
       report.skipped.push({ kind: 'newStory', legacyId: id, reason: id === '' ? 'ไม่มี id' : 'id ซ้ำ' })
       continue
     }
-    if (!teamIds.has(teamId)) {
-      report.skipped.push({ kind: 'newStory', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
+    if (teamId === null) {
+      report.skipped.push({ kind: 'newStory', legacyId: id, reason: `ไม่มีทีม ${rawTeam}` })
       continue
     }
     seen.add(id)
@@ -130,6 +132,7 @@ export function buildNewStories(
     const days = storyDays(c, id, report)
     const code = str(c.code)
     const promotedCode = str(h?.promotedCode)
+    teamRes.used(rawTeam)
     newStories.push({
       legacyId: id,
       teamLegacyId: teamId,
@@ -152,9 +155,10 @@ export function buildNewStories(
     const id = str(h.id)
     const promotedCode = str(h.promotedCode)
     if (seen.has(id) || promotedCode === '') continue
-    const teamId = teamOf(h.team)
-    if (!teamIds.has(teamId)) {
-      report.skipped.push({ kind: 'newStory', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
+    const rawTeam = rawTeamOf(h.team)
+    const teamId = teamRes.resolve(rawTeam)
+    if (teamId === null) {
+      report.skipped.push({ kind: 'newStory', legacyId: id, reason: `ไม่มีทีม ${rawTeam}` })
       continue
     }
     seen.add(id)
@@ -163,6 +167,7 @@ export function buildNewStories(
     const before = ticks.length
     addTicks(id, isObj(h.contribAt) ? Object.keys(h.contribAt) : [], timeOf)
     const latest = ticks.slice(before).map((t) => t.tickedAt).sort().at(-1)
+    teamRes.used(rawTeam)
     newStories.push({
       legacyId: id,
       teamLegacyId: teamId,
