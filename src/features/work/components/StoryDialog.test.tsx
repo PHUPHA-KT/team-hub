@@ -128,4 +128,11 @@ describe('StoryDialog', () => {
     expect(api.updateStory).toHaveBeenCalledWith('s1', expect.objectContaining({ personId: 'p2' }))
     expect(api.reassignStory).not.toHaveBeenCalled()
   })
+
+  test('an owner outside the chosen team shows as unassigned and is saved as unassigned', async () => {
+    const { user } = setup({ ...story, personId: 'pX', backlog: [] })
+    expect(screen.getByLabelText('คนทำ')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.updateStory).toHaveBeenCalledWith('s1', expect.objectContaining({ personId: null }))
+  })
 })

@@ -47,17 +47,21 @@ function summarizeBacklog(r: Summarizable, d: Record<string, unknown>): string {
   return generic(d)
 }
 
-function generic(d: Record<string, unknown>): string {
+type Names = Record<string, string>
+const ID_FIELDS = new Set(['person_id', 'team_id'])
+
+function generic(d: Record<string, unknown>, names: Names = {}): string {
   return Object.entries(d)
     .filter(([k]) => !SKIP.has(k))
     .map(([k, v]) => {
       const [o, n] = pair(v)
-      return `${FIELD_LABEL[k] ?? k}: ${show(o)} → ${show(n)}`
+      const f = ID_FIELDS.has(k) ? (x: unknown) => (typeof x === 'string' ? names[x] ?? '—' : '—') : show
+      return `${FIELD_LABEL[k] ?? k}: ${f(o)} → ${f(n)}`
     })
     .join(' · ')
 }
 
-function summarizeStory(r: Summarizable, d: Record<string, unknown>): string {
+function summarizeStory(r: Summarizable, d: Record<string, unknown>, names: Names): string {
   if (r.action === 'insert') return 'เพิ่มเรื่อง'
   if (r.action === 'delete') return 'ลบเรื่อง (ถาวร)'
   const parts: string[] = []
@@ -69,17 +73,17 @@ function summarizeStory(r: Summarizable, d: Record<string, unknown>): string {
     else if (k === 'pause_until') parts.push(n ? `พักถึง ${thaiDateLabel(String(n))}` : 'ยกเลิกพัก')
     else rest[k] = v
   }
-  const g = generic(rest)
+  const g = generic(rest, names)
   return [...parts, ...(g ? [g] : [])].join(' · ')
 }
 
 /** Thai one-line summary of an audit_log row (Ref §8 / Task 7). Falls back to `<field>: old → new`. */
-export function summarizeAudit(r: Summarizable): string {
+export function summarizeAudit(r: Summarizable, names: Names = {}): string {
   const d = r.diff ?? {}
   const out =
     r.table_name === 'story_status' ? summarizeStatus(r, d)
     : r.table_name === 'backlog_episodes' ? summarizeBacklog(r, d)
-    : r.table_name === 'stories' ? summarizeStory(r, d)
+    : r.table_name === 'stories' ? summarizeStory(r, d, names)
     : generic(d)
   return out || '—'
 }
@@ -91,7 +95,7 @@ export function fmtBangkok(iso: string): string {
   return `${w.getUTCDate()}/${w.getUTCMonth() + 1}/${w.getUTCFullYear()} ${pad(w.getUTCHours())}:${pad(w.getUTCMinutes())}`
 }
 
-async function fetchHistory(storyId: string): Promise<{ rows: AuditRow[]; actors: Record<string, string> }> {
+async function fetchHistory(storyId: string): Promise<{ rows: AuditRow[]; actors: Names; names: Names }> {
   const { data, error } = await supabase
     .from('audit_log')
     .select('id, at, user_id, table_name, row_id, action, diff')
@@ -107,7 +111,19 @@ async function fetchHistory(storyId: string): Promise<{ rows: AuditRow[]; actors
     const { data: people } = await supabase.from('people').select('user_id, name').in('user_id', ids)
     for (const p of (people ?? []) as { user_id: string | null; name: string }[]) if (p.user_id) actors[p.user_id] = p.name
   }
-  return { rows, actors }
+  // person_id / team_id changes: resolve ids to names (unreadable ids render as —).
+  const refs = (k: string) => [...new Set(rows.flatMap((r) => (r.table_name === 'stories' && r.diff && k in r.diff ? pair(r.diff[k]) : [])).filter((x): x is string => typeof x === 'string'))]
+  const [pIds, tIds] = [refs('person_id'), refs('team_id')]
+  const names: Names = {}
+  if (pIds.length > 0) {
+    const { data: ps } = await supabase.from('people').select('id, name').in('id', pIds)
+    for (const p of (ps ?? []) as { id: string; name: string }[]) names[p.id] = p.name
+  }
+  if (tIds.length > 0) {
+    const { data: ts } = await supabase.from('teams').select('id, name').in('id', tIds)
+    for (const t of (ts ?? []) as { id: string; name: string }[]) names[t.id] = t.name
+  }
+  return { rows, actors, names }
 }
 
 export function StoryHistoryDialog({ story, onClose }: { story: Story; onClose: () => void }) {
@@ -130,7 +146,7 @@ export function StoryHistoryDialog({ story, onClose }: { story: Story; onClose: 
                   <span>{fmtBangkok(r.at)}</span>
                   <span>{(r.user_id && data.actors[r.user_id]) || '—'}</span>
                 </div>
-                <div>{summarizeAudit(r)}</div>
+                <div>{summarizeAudit(r, data.names)}</div>
               </li>
             ))}
           </ul>

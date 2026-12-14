@@ -48,6 +48,8 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
 
   const team = teams.find((t) => t.id === teamId) ?? teams[0]
   const members = team?.members ?? []
+  // The select can only show members of the chosen team; keep state in step with what it shows.
+  const personValue = members.some((m) => m.personId === personId) ? personId : ''
   const byDate = days.includes(MONTH_DAY)
 
   function toggleDay(d: DayName, on: boolean) {
@@ -73,7 +75,7 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
     const monthDates = byDate ? parseMonthDates(dates) : []
     if (byDate && monthDates.length === 0) return void toast.error('ใส่วันที่ของเดือน เช่น 8, 18, 28')
     const finalDays = DAY_ORDER.filter((d) => days.includes(d))
-    const per = personId || null
+    const per = personValue || null
     const coinsNum = parseFloat(coins)
     const fields = {
       code: code.trim(),
@@ -134,7 +136,7 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
               </Field>
             )}
             <Field id="sd-person" label="คนทำ">
-              <select id="sd-person" className={selectCls} value={personId} onChange={(e) => setPersonId(e.target.value)}>
+              <select id="sd-person" className={selectCls} value={personValue} onChange={(e) => setPersonId(e.target.value)}>
                 <option value="">— ยังไม่ระบุ —</option>
                 {members.map((m) => <option key={m.personId} value={m.personId}>{m.name}</option>)}
               </select>

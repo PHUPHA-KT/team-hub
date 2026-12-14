@@ -43,7 +43,6 @@ export function useStoryActions({ nameOf, onUndropped, setOverlay }: Pick<StoryO
     setOverlay(null)
     if (!(await dropStory(s.id, reason))) return
     const label = DROP_META[reason].label
-    toast.success('บันทึกแล้ว')
     toast.success(
       s.backlog.length > 0
         ? `ทำเครื่องหมาย ${label} แล้ว — ยังมีตอนค้าง ${s.backlog.length} ตอน จะอยู่ในงานปกติจนเคลียร์หมด แล้วย้ายเข้าดรอปเอง`
@@ -59,7 +58,6 @@ export function useStoryActions({ nameOf, onUndropped, setOverlay }: Pick<StoryO
 
   async function undrop(s: Story) {
     if (!(await dropStory(s.id, null))) return
-    toast.success('บันทึกแล้ว')
     toast.success(`"${storyLabel(s)}" กลับมางานปกติแล้ว — อยู่ที่ ${nameOf(s.personId) || 'ไม่ระบุคน'} · ${s.days[0] ?? 'ไม่ระบุวัน'}`)
     onUndropped(s)
   }
