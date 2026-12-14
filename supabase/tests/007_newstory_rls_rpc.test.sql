@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(93);
+select plan(103);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -40,6 +40,11 @@ insert into public.new_stories (id, team_id, code, deleted_at) values
   ('f2000000-0000-0000-0000-000000000005', 'c0000000-0000-0000-0000-000000000001', '0-18-209', null),
   ('f2000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-000000000001', 'ชื่อเรื่อง', null),
   ('f2000000-0000-0000-0000-000000000007', 'c0000000-0000-0000-0000-000000000001', '7-18-270', null);
+select set_config('app.chain_ok', 'on', true);
+insert into public.stories (id, team_id, name, code, chain_id)
+  select 'd2000000-0000-0000-0000-000000000001', team_id, 'ผูกสาย', '7-18-270', chain_id
+  from public.new_stories where id = 'f2000000-0000-0000-0000-000000000007';
+select set_config('app.chain_ok', '', true);
 insert into public.schedule_entries (id, team_id, code, status) values
   ('f3000000-0000-0000-0000-000000000001', null, '18-61-ก', 'planned'),
   ('f3000000-0000-0000-0000-000000000002', null, '18-62', 'opened'),
@@ -83,6 +88,8 @@ select is(public.set_new_story_tick('f2000000-0000-0000-0000-000000000001', 'b00
   null::timestamptz, 'unticking clears done_at');
 select is((select count(*)::int from public.new_story_ticks where new_story_id = 'f2000000-0000-0000-0000-000000000001'),
   2, 'two ticks remain');
+select throws_ok($$select public.set_new_story_tick('f2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000003', null)$$,
+  'P0001', 'ข้อมูลไม่ครบ', 'a null p_on is rejected');
 select throws_ok($$select public.set_new_story_tick('f2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000005', true)$$,
   'P0001', 'ไม่มีสมาชิกในทีมนี้', 'ticking a non-member is rejected');
 select throws_ok($$select public.set_new_story_tick('f2000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', true)$$,
@@ -113,6 +120,9 @@ select throws_ok($$select public.save_split('f2000000-0000-0000-0000-00000000000
 select throws_ok($$select public.save_split('f2000000-0000-0000-0000-000000000001', 1, 4,
   array['b0000000-0000-0000-0000-000000000003','b0000000-0000-0000-0000-000000000003']::uuid[])$$,
   'P0001', 'ใส่ลำดับคนให้ถูก', 'duplicate order is rejected');
+select throws_ok($$select public.save_split('f2000000-0000-0000-0000-000000000001', 1, 4,
+  array[['b0000000-0000-0000-0000-000000000003'],['b0000000-0000-0000-0000-000000000006']]::uuid[])$$,
+  'P0001', 'ใส่ลำดับคนให้ถูก', 'a 2-D order is rejected');
 select throws_ok($$select public.save_split('f2000000-0000-0000-0000-000000000001', 1, 4,
   array['b0000000-0000-0000-0000-000000000005']::uuid[])$$,
   'P0001', 'ไม่มีสมาชิกในทีมนี้', 'a non-member in the order is rejected');
@@ -155,6 +165,8 @@ with u as (update public.team_notes set text = 'แก้' where team_id = 'c000
 select is(count(*)::int, 0, 'member cannot update the note') from u;
 
 -- tray / lookups are open to members
+select is((select count(*)::int from public.new_story_tray() where id = 'f2000000-0000-0000-0000-000000000007'), 0,
+  'tray hides a card whose chain already has a live story');
 select is((select count(*)::int from public.new_story_tray() where id = 'f2000000-0000-0000-0000-000000000004'), 1,
   'tray shows an unpromoted card with a code');
 select is((select count(*)::int from public.new_story_tray()
@@ -198,14 +210,18 @@ select throws_ok($$update public.schedule_entries set sent_to_new = true where i
   'P0001', 'แก้ได้เฉพาะแอดมิน', 'lead cannot set sent_to_new directly');
 select lives_ok($$update public.new_stories set link = 'https://example.com/n' where id = 'f2000000-0000-0000-0000-000000000001'$$,
   'lead edits plain card fields');
-insert into public.new_stories (id, team_id, code, done_at, split, promoted_story_id, from_schedule_id)
+insert into public.new_stories (id, team_id, code, done_at, split, promoted_story_id, from_schedule_id, created_by)
 values ('f2000000-0000-0000-0000-000000000008', 'c0000000-0000-0000-0000-000000000001', '7-18-91', now(), '{"x":1}'::jsonb,
-  'd0000000-0000-0000-0000-000000000001', 'f3000000-0000-0000-0000-000000000001');
+  'd0000000-0000-0000-0000-000000000001', 'f3000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001');
+select is((select created_by from public.new_stories where id = 'f2000000-0000-0000-0000-000000000008'),
+  'a0000000-0000-0000-0000-000000000002'::uuid, 'new_stories.created_by is forced to the caller');
 select is((select row(done_at, split, promoted_story_id, from_schedule_id)::text from public.new_stories
   where id = 'f2000000-0000-0000-0000-000000000008'), row(null, null, null, null)::text,
   'direct insert forces the guarded columns to defaults');
-insert into public.schedule_entries (id, team_id, code, sent_to_new)
-values ('f3000000-0000-0000-0000-000000000009', null, '18-92', true);
+insert into public.schedule_entries (id, team_id, code, sent_to_new, created_by)
+values ('f3000000-0000-0000-0000-000000000009', null, '18-92', true, 'a0000000-0000-0000-0000-000000000001');
+select is((select created_by from public.schedule_entries where id = 'f3000000-0000-0000-0000-000000000009'),
+  'a0000000-0000-0000-0000-000000000002'::uuid, 'schedule_entries.created_by is forced to the caller');
 select is((select sent_to_new from public.schedule_entries where id = 'f3000000-0000-0000-0000-000000000009'), false,
   'direct schedule insert forces sent_to_new false');
 select throws_ok($$insert into public.schedule_entries (team_id, code) values ('c0000000-0000-0000-0000-000000000002', '18-93')$$,
@@ -230,6 +246,19 @@ select is((select promoted_story_id from public.new_stories where id = 'f2000000
 select throws_ok($$select public.promote_new_story('f2000000-0000-0000-0000-000000000001',
   '{"team_id":"c0000000-0000-0000-0000-000000000001","code":"7-18-228","name":"อีก","days":["จันทร์"]}'::jsonb)$$,
   'P0001', 'เรื่องนี้อยู่ในงานประจำแล้ว', 'promoting twice is rejected');
+select isnt(public.set_new_story_tick('f2000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000006', true),
+  null::timestamptz, 'last missing tick after a partial promote sets done_at');
+select is((select promoted_story_id from public.new_stories where id = 'f2000000-0000-0000-0000-000000000001'),
+  (select id from pr), 'card keeps promoted_story_id after the last tick');
+update public.stories set deleted_at = now() where id = (select id from pr);
+create temp table pr2 (id uuid);
+grant all on pr2 to authenticated;
+select lives_ok($$insert into pr2 select public.promote_new_story('f2000000-0000-0000-0000-000000000001',
+  '{"team_id":"c0000000-0000-0000-0000-000000000001","code":"7-18-228","name":"เรื่องใหม่สอง","days":["จันทร์"]}'::jsonb)$$,
+  'promote again after the promoted story was soft-deleted');
+select is((select chain_id from public.stories where id = (select id from pr2)),
+  (select chain_id from public.new_stories where id = 'f2000000-0000-0000-0000-000000000001'),
+  'second promote stays in the same chain');
 select throws_ok($$select public.promote_new_story('f2000000-0000-0000-0000-000000000004',
   '{"team_id":"c0000000-0000-0000-0000-000000000002","code":"7-18-253","name":"x","days":["จันทร์"]}'::jsonb)$$,
   'P0001', 'เฉพาะหัวหน้าทีม', 'a lead cannot promote into a team they do not lead');
@@ -242,6 +271,9 @@ grant all on nf to authenticated;
 select lives_ok($$insert into nf select public.new_story_from_schedule('f3000000-0000-0000-0000-000000000003',
   '{"team_id":"c0000000-0000-0000-0000-000000000001","code":"18-63","link":"https://example.com/x"}'::jsonb)$$,
   'lead sends a schedule entry to new stories');
+select throws_ok($$select public.new_story_from_schedule('f3000000-0000-0000-0000-000000000003',
+  '{"team_id":"c0000000-0000-0000-0000-000000000001","code":"18-63"}'::jsonb)$$,
+  'P0001', 'ส่งเข้าเรื่องเปิดใหม่แล้ว', 'sending the same entry twice is rejected');
 select is((select sent_to_new from public.schedule_entries where id = 'f3000000-0000-0000-0000-000000000003'), true,
   'schedule entry is marked sent_to_new');
 select is((select chain_id from public.new_stories where id = (select id from nf)),
@@ -275,7 +307,7 @@ select is((select reserved from public.next_serials() where series = '18'), arra
 select is((select count(*)::int from public.code_conflicts('7-18-228',
   (select chain_id from public.new_stories where id = 'f2000000-0000-0000-0000-000000000001'))), 0,
   'code_conflicts excludes the given chain');
-select is((select count(*)::int from public.code_conflicts('7-18-228')), 2, 'code_conflicts finds the card and the story');
+select is((select count(*)::int from public.code_conflicts('7-18-228')), 3, 'code_conflicts finds the card and both stories (deleted included)');
 select is((select team_name from public.code_conflicts('18-92')), null, 'schedule row without a team has a null team_name');
 select is((select kind from public.code_conflicts('18-92')), 'schedule', 'kind schedule');
 select is((select team_name from public.code_conflicts('7-18-240')), 'ทีม1', 'team_name comes from teams');

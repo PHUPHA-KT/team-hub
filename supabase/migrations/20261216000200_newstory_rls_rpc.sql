@@ -90,6 +90,9 @@ $$;
 create function public.guard_new_story_cols() returns trigger
 language plpgsql set search_path = public as $$
 begin
+  if tg_op = 'INSERT' and auth.uid() is not null then
+    new.created_by := auth.uid();
+  end if;
   if auth.uid() is null or coalesce(current_setting('app.rpc', true), '') = 'on' then
     return new;
   end if;
@@ -115,6 +118,9 @@ create trigger c_guard_cols before insert or update on public.new_stories
 create function public.guard_schedule_cols() returns trigger
 language plpgsql set search_path = public as $$
 begin
+  if tg_op = 'INSERT' and auth.uid() is not null then
+    new.created_by := auth.uid();
+  end if;
   if auth.uid() is null or coalesce(current_setting('app.rpc', true), '') = 'on' then
     return new;
   end if;
@@ -193,6 +199,9 @@ declare
   v_done timestamptz;
 begin
   v_team := public.assert_can_work_new(p_id);
+  if p_on is null then
+    raise exception 'ข้อมูลไม่ครบ' using errcode = 'P0001';
+  end if;
   if not exists (
     select 1 from public.team_members tm
     join public.people p on p.id = tm.person_id and p.deleted_at is null
@@ -201,7 +210,7 @@ begin
     raise exception 'ไม่มีสมาชิกในทีมนี้' using errcode = 'P0001';
   end if;
   perform 1 from public.new_stories where id = p_id for update; -- serialize concurrent ticks per card
-  if coalesce(p_on, false) then
+  if p_on then
     insert into public.new_story_ticks (new_story_id, person_id) values (p_id, p_person)
     on conflict (new_story_id, person_id) do nothing;
   else
@@ -245,7 +254,7 @@ begin
   if p_from is null or p_to is null or p_from < 0 or p_to < p_from or p_to - p_from >= 2000 then
     raise exception 'ใส่ตอนแรกและถึงตอนให้ถูก (ถึงตอน ≥ ตอนแรก)' using errcode = 'P0001';
   end if;
-  if p_order is null or cardinality(p_order) = 0
+  if p_order is null or cardinality(p_order) = 0 or array_ndims(p_order) <> 1
      or (select count(distinct x) from unnest(p_order) x) <> cardinality(p_order)
      or exists (select 1 from unnest(p_order) x where x is null) then
     raise exception 'ใส่ลำดับคนให้ถูก' using errcode = 'P0001';
@@ -353,6 +362,9 @@ begin
   select * into v_sched from public.schedule_entries where id = p_schedule and deleted_at is null for update;
   if not found then
     raise exception 'ไม่พบเรื่องนี้' using errcode = 'P0001';
+  end if;
+  if v_sched.sent_to_new then
+    raise exception 'ส่งเข้าเรื่องเปิดใหม่แล้ว' using errcode = 'P0001';
   end if;
 
   v_r := jsonb_populate_record(null::public.new_stories, p_new);
@@ -471,6 +483,7 @@ begin
   where n.deleted_at is null
     and (n.promoted_story_id is null
          or not exists (select 1 from public.stories s where s.id = n.promoted_story_id and s.deleted_at is null))
+    and not exists (select 1 from public.stories s where s.chain_id = n.chain_id and s.deleted_at is null)
     and btrim(n.code) ~ '^[0-9]+-[0-9]+(-.*)?$'
     and btrim(n.code) not like '0-%'
   order by n.code, n.id;
