@@ -117,6 +117,18 @@ describe('TrashPage', () => {
     expect(api.restoreCoinUse).toHaveBeenCalledWith('u1')
   })
 
+  test('a backup who is also a lead sees no restore button in any section', () => {
+    meState.data = meOf({ userId: 'u', role: 'lead', isBackup: true })
+    state.stories = [{ id: 'st1', teamId: 't1', code: '9-1', name: 'ชื่อ' }]
+    state.news = [card({ id: 'n1', code: '7-18-300', deletedAt: DEL })]
+    state.sched = [{ id: 's1', teamId: 't1', code: '18-60', openDate: null, firstDate: null, personId: null, link: '', note: '', status: 'planned', sentToNew: false, chainId: 'c', deletedAt: DEL }]
+    state.exps = [expense({ id: 'x1', createdBy: 'u' })]
+    state.coins = [use({ id: 'u1' })]
+    render(<TrashPage />)
+    expect(screen.getByRole('heading', { name: 'ใช้เหรียญ' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '↩ กู้คืน' })).not.toBeInTheDocument()
+  })
+
   test('empty sections are hidden and all-empty shows the empty text', () => {
     render(<TrashPage />)
     expect(screen.getByText('ไม่มีของที่ลบใน 30 วันนี้')).toBeInTheDocument()

@@ -108,7 +108,8 @@ export function useExpenses(): UseQueryResult<Expense[]> {
   })
 }
 
-const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
+/** The 30-day trash window start (shared by the trash queries). */
+export const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
 
 /** Expenses deleted in the last 30 days, newest deletion first. RLS lets everyone read; the page filters by who may restore. */
 export function useDeletedExpenses(): UseQueryResult<Expense[]> {

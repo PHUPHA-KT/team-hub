@@ -1,7 +1,9 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import type { PostgrestError } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/database.types'
 import { fail, inv, NO_RIGHTS, storyColumns, type PgError, type StoryInput } from '@/features/work/api'
+import { selectAll, trashSince } from '@/features/money/api'
 import type { DayName } from '@/features/work/types'
 import type { ScheduleStatus } from '@/lib/newstory/schedule'
 import type {
@@ -114,21 +116,23 @@ export function useSchedule(): UseQueryResult<ScheduleEntry[]> {
   })
 }
 
-const trashSince = (): string => new Date(Date.now() - 30 * 86400000).toISOString()
-
 /** Cards deleted in the last 30 days, newest deletion first. RLS decides which teams come back. */
 export function useDeletedNewStories(): UseQueryResult<NewStory[]> {
   return useQuery({
     queryKey: [...newStoryKeys.newStories, 'deleted'],
     queryFn: async (): Promise<NewStory[]> => {
-      const { data, error } = await supabase
-        .from('new_stories')
-        .select(NEW_COLS)
-        .not('deleted_at', 'is', null)
-        .gte('deleted_at', trashSince())
-        .order('deleted_at', { ascending: false })
-      if (error) throw error
-      return ((data ?? []) as unknown as NewStoryRow[]).map(mapNewStory)
+      const since = trashSince()
+      const rows = await selectAll<NewStoryRow>((from, to) =>
+        supabase
+          .from('new_stories')
+          .select(NEW_COLS)
+          .not('deleted_at', 'is', null)
+          .gte('deleted_at', since)
+          .order('deleted_at', { ascending: false })
+          .order('id')
+          .range(from, to) as unknown as PromiseLike<{ data: NewStoryRow[] | null; error: PostgrestError | null }>,
+      )
+      return rows.map(mapNewStory)
     },
   })
 }
@@ -140,14 +144,19 @@ export function useDeletedSchedule(): UseQueryResult<DeletedSchedule[]> {
   return useQuery({
     queryKey: [...newStoryKeys.schedule, 'deleted'],
     queryFn: async (): Promise<DeletedSchedule[]> => {
-      const { data, error } = await supabase
-        .from('schedule_entries')
-        .select(`${SCHEDULE_COLS}, deleted_at`)
-        .not('deleted_at', 'is', null)
-        .gte('deleted_at', trashSince())
-        .order('deleted_at', { ascending: false })
-      if (error) throw error
-      return ((data ?? []) as unknown as (ScheduleRow & { deleted_at: string })[]).map((r) => ({ ...mapSchedule(r), deletedAt: r.deleted_at }))
+      const since = trashSince()
+      type R = ScheduleRow & { deleted_at: string }
+      const rows = await selectAll<R>((from, to) =>
+        supabase
+          .from('schedule_entries')
+          .select(`${SCHEDULE_COLS}, deleted_at`)
+          .not('deleted_at', 'is', null)
+          .gte('deleted_at', since)
+          .order('deleted_at', { ascending: false })
+          .order('id')
+          .range(from, to) as unknown as PromiseLike<{ data: R[] | null; error: PostgrestError | null }>,
+      )
+      return rows.map((r) => ({ ...mapSchedule(r), deletedAt: r.deleted_at }))
     },
   })
 }

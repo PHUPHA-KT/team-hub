@@ -5,7 +5,7 @@ import { TrashList } from '@/features/all/TrashList'
 import { restoreCoinUse, restoreExpense, useDeletedCoinUse, useDeletedExpenses } from '@/features/money/api'
 import { restoreNewStory, restoreSchedule, useDeletedNewStories, useDeletedSchedule } from '@/features/newstory/api'
 import { useDeletedStories } from '@/features/work/api'
-import { canEditExpense, canWriteSchedule, isLeadOf } from '@/lib/permissions'
+import { canEditExpense, canRestoreTeamRow, canWriteSchedule } from '@/lib/permissions'
 import { fmtShortDate } from '@/lib/work/time'
 
 interface Row {
@@ -52,7 +52,7 @@ export function TrashPage() {
   const m: Me = me
 
   const newRows: Row[] = newStories.map((c) => ({
-    id: c.id, title: c.code, deletedAt: c.deletedAt ?? '', canRestore: !m.isBackup && isLeadOf(m, c.teamId), restore: () => restoreNewStory(c.id),
+    id: c.id, title: c.code, deletedAt: c.deletedAt ?? '', canRestore: canRestoreTeamRow(m, c.teamId), restore: () => restoreNewStory(c.id),
   }))
   const schedRows: Row[] = schedule.map((e) => ({
     id: e.id, title: e.code, deletedAt: e.deletedAt, canRestore: canWriteSchedule(m, e.teamId), restore: () => restoreSchedule(e.id),
@@ -61,7 +61,7 @@ export function TrashPage() {
     id: e.id, title: `${e.platform} · ${baht(e.amount)}`, deletedAt: e.deletedAt ?? '', canRestore: canEditExpense(m, e), restore: () => restoreExpense(e.id),
   }))
   const useRows: Row[] = usage.map((u) => ({
-    id: u.id, title: `${u.platform} · ${u.coins.toLocaleString('en-US')}`, deletedAt: u.deletedAt ?? '', canRestore: isLeadOf(m, u.teamId), restore: () => restoreCoinUse(u.id),
+    id: u.id, title: `${u.platform} · ${u.coins.toLocaleString('en-US')}`, deletedAt: u.deletedAt ?? '', canRestore: canRestoreTeamRow(m, u.teamId), restore: () => restoreCoinUse(u.id),
   }))
 
   const empty = stories.length + newRows.length + schedRows.length + expRows.length + useRows.length === 0

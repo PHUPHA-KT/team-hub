@@ -25,9 +25,14 @@ export function canWriteSchedule(me: Me, teamId: string | null): boolean {
 export function canSeeMoney(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)
 }
-/** Mirrors the expenses update policy: admin, or the row's creator. */
+/** Mirrors the expenses update policy: admin, or the row's creator. Backup never writes. */
 export function canEditExpense(me: Me, e: { createdBy: string | null }): boolean {
+  if (me.isBackup) return false
   return me.isAdmin || e.createdBy === me.userId
+}
+/** Restoring a row that belongs to a team: lead of that team or admin; backup never writes. */
+export function canRestoreTeamRow(me: Me, teamId: string): boolean {
+  return !me.isBackup && isLeadOf(me, teamId)
 }
 export function canSeeBackOffice(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Me } from '@/features/auth/useMe'
-import { isLeadOf, canSeeMoney, canEditExpense, canSeeBackOffice, canEditTeam, needsLink, navItems } from '@/lib/permissions'
+import { isLeadOf, canSeeMoney, canEditExpense, canRestoreTeamRow, canSeeBackOffice, canEditTeam, needsLink, navItems } from '@/lib/permissions'
 
 const base = { userId: 'u', email: 'a@b.c', isBackup: false }
 const person = { id: 'p', name: 'สมชาย' }
@@ -28,6 +28,14 @@ describe('permissions', () => {
     expect(navItems(adminMe).map((i) => i.key)).toContain('trash')
     expect(navItems(memberMe).map((i) => i.key)).not.toContain('trash')
     expect(navItems({ ...memberMe, isBackup: true }).map((i) => i.key)).not.toContain('trash')
+  })
+  it('backup never edits expenses or restores team rows, even as lead or admin', () => {
+    const bk = { ...lead1Me, isBackup: true }
+    expect(canEditExpense(bk, { createdBy: 'u' })).toBe(false)
+    expect(canEditExpense({ ...adminMe, isBackup: true }, { createdBy: 'x' })).toBe(false)
+    expect(canRestoreTeamRow(bk, 't1')).toBe(false)
+    expect(canRestoreTeamRow(lead1Me, 't1')).toBe(true)
+    expect(canRestoreTeamRow(lead1Me, 't2')).toBe(false)
   })
   it('isLeadOf', () => {
     expect(isLeadOf(multiMe, 't1')).toBe(false)
