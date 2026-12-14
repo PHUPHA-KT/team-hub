@@ -1,4 +1,4 @@
-// Schedule rules. Countdown uses the plain Bangkok calendar date (Ref §7.4): NO 20:00 work-day shift.
+// Schedule rules. Countdown uses the plain Bangkok calendar date (Ref §7.4): NO 19:00 work-day shift.
 // Never use local-time getters; Bangkok is fixed UTC+7, read with getUTC* after the shift.
 import { SCHEDULE_STATUS_COLORS, type Swatch } from '@/lib/work/colors'
 import { fmtShortDate } from '@/lib/work/time'

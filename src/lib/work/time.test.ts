@@ -18,16 +18,16 @@ import {
 
 const at = (iso: string) => new Date(iso)
 
-describe('workDay / weekStart (20:00 Bangkok cut)', () => {
-  it('Mon 19:59 BKK is still Sunday', () => {
-    expect(workDay(at('2026-12-14T12:59:00Z'))).toEqual({ ymd: '2026-12-13', weekdayIndex: 6, weekday: 'อาทิตย์' })
+describe('workDay / weekStart (19:00 Bangkok cut)', () => {
+  it('Mon 18:59 BKK is still Sunday', () => {
+    expect(workDay(at('2026-12-14T11:59:00Z'))).toEqual({ ymd: '2026-12-13', weekdayIndex: 6, weekday: 'อาทิตย์' })
   })
-  it('Mon 20:00 BKK flips to Monday', () => {
-    expect(workDay(at('2026-12-14T13:00:00Z'))).toEqual({ ymd: '2026-12-14', weekdayIndex: 0, weekday: 'จันทร์' })
+  it('Mon 19:00 BKK flips to Monday', () => {
+    expect(workDay(at('2026-12-14T12:00:00Z'))).toEqual({ ymd: '2026-12-14', weekdayIndex: 0, weekday: 'จันทร์' })
   })
-  it('weekStart flips at Monday 20:00', () => {
-    expect(weekStart(at('2026-12-14T12:59:00Z'))).toBe('2026-12-07')
-    expect(weekStart(at('2026-12-14T13:00:00Z'))).toBe('2026-12-14')
+  it('weekStart flips at Monday 19:00', () => {
+    expect(weekStart(at('2026-12-14T11:59:00Z'))).toBe('2026-12-07')
+    expect(weekStart(at('2026-12-14T12:00:00Z'))).toBe('2026-12-14')
   })
   it('weekStartOf gives the Monday of any date', () => {
     expect(weekStartOf('2026-12-13')).toBe('2026-12-07')
@@ -75,13 +75,13 @@ describe('by-date occurrences', () => {
 
 describe('pause', () => {
   it('is paused until the effective date reaches pauseUntil', () => {
-    expect(isPaused('2026-12-15', at('2026-12-15T12:00:00Z'))).toBe(true)
-    expect(isPaused('2026-12-15', at('2026-12-15T13:00:00Z'))).toBe(false)
-    expect(isPaused(null, at('2026-12-15T12:00:00Z'))).toBe(false)
+    expect(isPaused('2026-12-15', at('2026-12-15T11:00:00Z'))).toBe(true)
+    expect(isPaused('2026-12-15', at('2026-12-15T12:00:00Z'))).toBe(false)
+    expect(isPaused(null, at('2026-12-15T11:00:00Z'))).toBe(false)
   })
 })
 
-describe('plain Bangkok calendar helpers (no 20:00 shift)', () => {
+describe('plain Bangkok calendar helpers (no work-day shift)', () => {
   it('bangkokMonthKey', () => {
     expect(bangkokMonthKey(at('2026-11-30T16:59:00Z'))).toBe('2026-11')
     expect(bangkokMonthKey(at('2026-11-30T17:00:00Z'))).toBe('2026-12')

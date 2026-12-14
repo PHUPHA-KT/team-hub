@@ -11,7 +11,7 @@ const btn = 'inline-flex size-7 items-center justify-center rounded-md border bo
 
 export function CopyButtons({ story, rowDay }: { story: Pick<Story, 'id' | 'code' | 'name' | 'origName' | 'link'>; rowDay: DayName }) {
   const [, rerender] = useState(0)
-  // Read storage on every render so the mark clears after the Monday 20:00 rollover.
+  // Read storage on every render so the mark clears after the Monday 19:00 rollover.
   const done: Record<Field, boolean> = {
     link: isCopied(story.id, 'link', rowDay),
     name: isCopied(story.id, 'name', rowDay),

@@ -1,4 +1,4 @@
-// Asia/Bangkok is fixed UTC+7 (no DST). The work day named D runs D 20:00 -> D+1 19:59.
+// Asia/Bangkok is fixed UTC+7 (no DST). The work day named D runs D 19:00 -> D+1 18:59.
 // Never use local-time getters: everything reads a shifted Date with getUTC*.
 import type { DayName } from '@/features/work/types'
 
@@ -25,8 +25,8 @@ const daysIn = (y: number, m0: number) => new Date(Date.UTC(y, m0 + 1, 0)).getUT
 
 /** Bangkok wall clock (no work-day shift), read with getUTC*. */
 const wall = (now: Date) => new Date(now.getTime() + 7 * HOUR)
-/** Effective (work-day) clock: Bangkok wall minus 20h, read with getUTC*. */
-const eff = (now: Date) => new Date(now.getTime() + 7 * HOUR - 20 * HOUR)
+/** Effective (work-day) clock: Bangkok wall minus 19h, read with getUTC*. */
+const eff = (now: Date) => new Date(now.getTime() + 7 * HOUR - 19 * HOUR)
 
 export function workDay(now: Date = new Date()): { ymd: string; weekdayIndex: number; weekday: DayName } {
   const e = eff(now)
@@ -113,7 +113,7 @@ export function isPaused(pauseUntil: string | null | undefined, now: Date = new 
   return !!pauseUntil && workDay(now).ymd < pauseUntil
 }
 
-/** Plain Bangkok calendar month, no 20:00 shift. */
+/** Plain Bangkok calendar month, no work-day shift. */
 export function bangkokMonthKey(now: Date = new Date()): string {
   const w = wall(now)
   return `${w.getUTCFullYear()}-${pad(w.getUTCMonth() + 1)}`

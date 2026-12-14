@@ -18,7 +18,7 @@ export function group(p: Progress): 'done' | 'progress' | 'none' {
 const DAY_MS = 86400e3
 
 /**
- * Real elapsed time (not the 20:00 work-day rollover, not the Bangkok calendar), Ref §2:
+ * Real elapsed time (not the 19:00 work-day rollover, not the Bangkok calendar), Ref §2:
  * "เพิ่มวันนี้" flips after 24h. Empty for missing, invalid or future timestamps.
  */
 export function agoLabel(createdAt: string, now: Date): string {

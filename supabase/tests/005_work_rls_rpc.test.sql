@@ -35,10 +35,10 @@ insert into public.backlog_episodes (id, story_id, ep) values
 -- ── Time helper ─────────────────────────────────────────────────────────────
 select ok((select weekday = any(array['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'])
   from public.work_day_now()), 'work_day_now returns a Thai weekday');
-select is((select row(ymd, week_start, weekday)::text from public.work_day_at('2026-12-14 12:59:59+00')),
-  row('2026-12-13'::date, '2026-12-07'::date, 'อาทิตย์')::text, 'Mon 19:59 Bangkok is still Sunday of the old week');
-select is((select row(ymd, week_start, weekday)::text from public.work_day_at('2026-12-14 13:00:00+00')),
-  row('2026-12-14'::date, '2026-12-14'::date, 'จันทร์')::text, 'Mon 20:00 Bangkok flips to Monday of the new week');
+select is((select row(ymd, week_start, weekday)::text from public.work_day_at('2026-12-14 11:59:59+00')),
+  row('2026-12-13'::date, '2026-12-07'::date, 'อาทิตย์')::text, 'Mon 18:59 Bangkok is still Sunday of the old week');
+select is((select row(ymd, week_start, weekday)::text from public.work_day_at('2026-12-14 12:00:00+00')),
+  row('2026-12-14'::date, '2026-12-14'::date, 'จันทร์')::text, 'Mon 19:00 Bangkok flips to Monday of the new week');
 
 -- ── updated_at touch ignores no-op updates ──────────────────────────────────
 create temp table t0 as
