@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Me } from '@/features/auth/useMe'
-import { isLeadOf, canSeeMoney, canSeeBackOffice, canEditTeam, needsLink, navItems } from '@/lib/permissions'
+import { isLeadOf, canSeeMoney, canEditExpense, canSeeBackOffice, canEditTeam, needsLink, navItems } from '@/lib/permissions'
 
 const base = { userId: 'u', email: 'a@b.c', isBackup: false }
 const person = { id: 'p', name: 'สมชาย' }
@@ -41,5 +41,11 @@ describe('permissions', () => {
     expect(needsLink({ ...memberMe, teams: [] })).toBe(true)
     expect(needsLink({ ...adminMe, person: null })).toBe(false)
     expect(needsLink(memberMe)).toBe(false)
+  })
+  it('canEditExpense: admin or the creator', () => {
+    expect(canEditExpense(adminMe, { createdBy: 'x' })).toBe(true)
+    expect(canEditExpense(lead1Me, { createdBy: 'u' })).toBe(true)
+    expect(canEditExpense(lead1Me, { createdBy: 'x' })).toBe(false)
+    expect(canEditExpense(lead1Me, { createdBy: null })).toBe(false)
   })
 })
