@@ -1,0 +1,54 @@
+import type { Me } from '@/features/auth/useMe'
+
+export type NavKey =
+  | 'today' | 'recurring' | 'calendar' | 'new' | 'schedule' | 'all'
+  | 'expenses' | 'income' | 'reports' | 'admin'
+
+export interface NavItem {
+  key: NavKey
+  label: string
+  icon: string
+  path: string
+  group: 'work' | 'money' | 'admin'
+}
+
+const leadOfAny = (me: Me) => me.teams.some((t) => t.role === 'lead')
+
+export function isLeadOf(me: Me, teamId: string): boolean {
+  return me.isAdmin || me.teams.some((t) => t.teamId === teamId && t.role === 'lead')
+}
+export function canSeeMoney(me: Me): boolean {
+  return me.isAdmin || leadOfAny(me)
+}
+export function canSeeBackOffice(me: Me): boolean {
+  return me.isAdmin || leadOfAny(me)
+}
+export function canEditTeam(me: Me, teamId: string): boolean {
+  return isLeadOf(me, teamId)
+}
+export function needsLink(me: Me): boolean {
+  return !me.isAdmin && (me.person === null || me.teams.length === 0)
+}
+
+const item = (key: NavKey, icon: string, text: string, path: string, group: NavItem['group']): NavItem => ({
+  key, icon, label: `${icon} ${text}`, path, group,
+})
+
+const WORK: NavItem[] = [
+  item('today', '🏠', 'วันนี้ของฉัน', '/', 'work'),
+  item('recurring', '📋', 'งานประจำ', '/recurring', 'work'),
+  item('calendar', '🗓', 'ปฏิทิน', '/calendar', 'work'),
+  item('new', '✨', 'เรื่องใหม่', '/new', 'work'),
+  item('schedule', '⏳', 'กำหนดการ', '/schedule', 'work'),
+  item('all', '🔎', 'ทุกเรื่อง', '/all', 'work'),
+]
+const MONEY: NavItem[] = [
+  item('expenses', '💸', 'ค่าใช้จ่าย', '/expenses', 'money'),
+  item('income', '📈', 'รายได้', '/income', 'money'),
+  item('reports', '📊', 'รายงาน', '/reports', 'money'),
+]
+const ADMIN: NavItem[] = [item('admin', '⚙', 'หลังบ้าน', '/admin', 'admin')]
+
+export function navItems(me: Me): NavItem[] {
+  return [...WORK, ...(canSeeMoney(me) ? MONEY : []), ...(canSeeBackOffice(me) ? ADMIN : [])]
+}
