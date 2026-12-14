@@ -12,7 +12,14 @@
 ## ก่อนเริ่ม
 
 - [ ] migration ของ phase 5 ถูก push ขึ้น prod โดยผู้ใช้แล้ว
-- [ ] เช็คว่า cron ล้างถังขยะลงแล้ว: ใน SQL Editor รัน `select jobname, schedule from cron.job;` ต้องเห็น `purge-trash` (`0 20 * * *`) ถ้าไม่เห็น ให้เปิด extension pg_cron ใน Dashboard → Database → Extensions ก่อน แล้วให้ผู้ใช้รัน migration ส่วนที่ตั้งเวลาซ้ำ
+- [ ] เช็คว่า cron ล้างถังขยะลงแล้ว: ใน SQL Editor รัน `select jobname, schedule from cron.job;` ต้องเห็น `purge-trash` (`0 20 * * *`)
+  - ถ้า `create extension pg_cron` ล้มเหลวตอน push แปลว่า migration ทั้งก้อนล้มเหลว ให้เปิด pg_cron ใน Dashboard → Database → Extensions ก่อน แล้ว push อีกครั้ง
+  - ถ้า migration ผ่านแต่ยังไม่เห็น job ให้รันสองคำสั่งนี้ใน SQL Editor (รันซ้ำได้ปลอดภัย เพราะชื่อ job เดิมจะถูกแทนที่):
+
+    ```sql
+    create extension if not exists pg_cron;
+    select cron.schedule('purge-trash','0 20 * * *','select public.purge_trash()');
+    ```
 - [ ] ตั้ง backup ตาม `tools/backup/README.md` (สร้างบัญชี backup, ตั้งสวิตช์ **สำรอง** ที่หลังบ้าน › บัญชี, ตั้ง Task Scheduler)
 
 ## ขั้นที่ 1: ซ้อม (ทำกี่รอบก็ได้ ก่อนวันจริง)
@@ -78,17 +85,36 @@ npm run migrate -- accounts --write  # คัดลอกจริง
 
 1. เปิดไฟล์ backup (`latest.json` หรือไฟล์ของวันที่ต้องการ) หาตารางที่ต้องกู้ใน `tables.<ตาราง>` ซึ่งเป็นอาร์เรย์ของแถว
 2. ถ้าต้องการกู้แค่บางแถว เลือกแถวนั้นออกมา แล้ว insert/update กลับเอง
-3. กู้ทั้งตาราง: ใน SQL Editor (สิทธิ์แอดมินโปรเจกต์) วาง JSON ของตารางนั้นเป็น literal แล้วใช้ `jsonb_populate_recordset`
+3. กู้ทั้งตาราง: ใน SQL Editor (สิทธิ์แอดมินโปรเจกต์) วาง JSON ของตารางนั้นเป็น literal แล้วใช้ `jsonb_populate_recordset` ซึ่งอ่านทุกคอลัมน์ให้เอง
+
+ตัวอย่างข้างล่างเป็น **แม่แบบ** ของตาราง `teams` แทนชื่อตารางและวาง JSON จริงแทน `[...]` ก่อนใช้ ตัวอย่างนี้เขียนทุกคอลัมน์ของ `teams` (ตามไฟล์ `supabase/migrations/20261214000100_core.sql`)
 
 ```sql
--- ตัวอย่างกับตาราง teams (แทนด้วยตารางที่ต้องการ และวาง JSON จริงแทน '[...]')
 begin;
 insert into public.teams
 select * from jsonb_populate_recordset(null::public.teams, '[...]'::jsonb)
-on conflict (id) do update set name = excluded.name, sort = excluded.sort;
+on conflict (id) do update set
+  name = excluded.name,
+  sort = excluded.sort,
+  split_rotate = excluded.split_rotate,
+  split_last = excluded.split_last,
+  split_next = excluded.split_next,
+  legacy_id = excluded.legacy_id,
+  created_at = excluded.created_at,
+  deleted_at = excluded.deleted_at;
 -- ตรวจจำนวนแถว/ค่าแล้วค่อย commit; ไม่ถูกต้องให้ rollback
 commit;
 ```
+
+ตารางอื่นต้องเปลี่ยนรายการคอลัมน์หลัง `do update set` ให้ครบทุกคอลัมน์ (ยกเว้นกุญแจใน `on conflict`) ดูรายชื่อคอลัมน์ได้จาก:
+
+```sql
+select column_name from information_schema.columns
+where table_schema = 'public' and table_name = 'ชื่อตาราง'
+order by ordinal_position;
+```
+
+ถ้าไม่ได้ใส่ครบ คอลัมน์ที่ขาดจะ **ไม่ถูกกู้คืน** โดยไม่มีข้อความเตือน
 
 - ทำใน transaction เสมอ ดูผลก่อน `commit`
 - ตารางที่มีกุญแจต่างประเทศ ต้องกู้ตามลำดับ (ทีม/คน → เรื่อง → ตารางลูก)
