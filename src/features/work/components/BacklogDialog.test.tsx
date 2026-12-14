@@ -78,7 +78,7 @@ describe('BacklogDialog', () => {
     open()
     await user.click(screen.getByRole('button', { name: 'ลบ (เพิ่มผิด)' }))
     expect(api.removeBacklog).not.toHaveBeenCalled()
-    expect(screen.getByText('ลบตอน ตอน 12 ที่เพิ่มผิด? (ไม่นับว่าทำแล้ว)')).toBeInTheDocument()
+    expect(screen.getByText('ลบตอน 12 ที่เพิ่มผิด? (ไม่นับว่าทำแล้ว)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'ตกลง' }))
     expect(api.removeBacklog).toHaveBeenCalledWith('e12')
   })
@@ -104,6 +104,14 @@ describe('BacklogDialog', () => {
     open({ ...story, backlog: [...story.backlog, { id: 'e9', ep: '9', epKey: 'n:9', ownerPersonId: 'p2' }] })
     expect(screen.getByText('ตอนที่ค้าง — เรื่องหนึ่ง · ตอน 9 ของ เหนือ')).toBeInTheDocument()
     expect(screen.getByText('เหนือต้องเคลียร์')).toBeInTheDocument()
+  })
+
+  test('text episode uses quoted confirm; unknown owner falls back', async () => {
+    const user = userEvent.setup()
+    open({ ...story, backlog: [{ id: 'x', ep: 'พิเศษ', epKey: 's:พิเศษ', ownerPersonId: 'zz' }] })
+    expect(screen.getByText('ไม่ระบุคนต้องเคลียร์')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ลบ (เพิ่มผิด)' }))
+    expect(screen.getByText('ลบ "พิเศษ" ที่เพิ่มผิด? (ไม่นับว่าทำแล้ว)')).toBeInTheDocument()
   })
 
   test('empty state and dropped toast after the last episode is finished', async () => {

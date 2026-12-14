@@ -4,6 +4,7 @@ import { epLabel } from '@/lib/work/episodes'
 import { backlogByOwner, hasForeignBacklog } from '@/lib/work/stories'
 import { useFinishEp } from './useFinishEp'
 
+export const UNKNOWN = 'ไม่ระบุคน'
 export const CURRENT_OWNER = 'คนทำปัจจุบัน'
 
 export interface BacklogChipsProps {
@@ -21,7 +22,7 @@ export function BacklogChips({ story, nameOf, readOnly }: BacklogChipsProps) {
 
   function chip(ep: BacklogEp, ownerId: string | null) {
     const isForeign = ownerId !== story.personId
-    const title = `ทำ${epLabel(ep.ep)} เสร็จแล้ว${isForeign ? ` — ตอนนี้ ${nameOf(ownerId)} ต้องเคลียร์ ไม่ใช่ของ ${current}` : ''}`
+    const title = `ทำ${epLabel(ep.ep)} เสร็จแล้ว${isForeign ? ` — ตอนนี้ ${nameOf(ownerId) || UNKNOWN} ต้องเคลียร์ ไม่ใช่ของ ${current}` : ''}`
     return (
       <span key={ep.id} className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs" title={title}>
         {ep.ep}
@@ -44,11 +45,11 @@ export function BacklogChips({ story, nameOf, readOnly }: BacklogChipsProps) {
             </span>
           )}
           {foreign && g.ownerId !== story.personId && (
-            <span className="rounded-full border border-border px-2 py-0.5 text-xs">{nameOf(g.ownerId)}</span>
+            <span className="rounded-full border border-border px-2 py-0.5 text-xs">{nameOf(g.ownerId) || UNKNOWN}</span>
           )}
           <span className="text-xs text-muted-foreground">ตอน</span>
           {g.eps.map((ep) => chip(ep, g.ownerId))}
-          {foreign && g.ownerId !== story.personId && <span className="text-xs text-muted-foreground">{nameOf(g.ownerId)}ต้องเคลียร์</span>}
+          {foreign && g.ownerId !== story.personId && <span className="text-xs text-muted-foreground">{nameOf(g.ownerId) || UNKNOWN}ต้องเคลียร์</span>}
         </div>
       ))}
     </div>

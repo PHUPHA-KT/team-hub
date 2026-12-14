@@ -40,8 +40,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </DialogHeader>
             <p className="whitespace-pre-line text-sm">{pending.message}</p>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => close(false)}>ยกเลิก</Button>
-              <Button type="button" autoFocus onClick={() => close(true)}>ตกลง</Button>
+              <Button type="button" variant="outline" autoFocus onClick={() => close(false)}>ยกเลิก</Button>
+              <Button type="button" onClick={() => close(true)}>ตกลง</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -8,6 +8,7 @@ import type { Story } from '@/features/work/types'
 import { epLabel, parseEpisodeInput } from '@/lib/work/episodes'
 import { backlogByOwner, hasForeignBacklog } from '@/lib/work/stories'
 import { useConfirm } from './ConfirmDialog'
+import { UNKNOWN } from './BacklogChips'
 import { notifyDroppedCleared, storyLabel, useFinishEp } from './useFinishEp'
 
 export interface BacklogDialogProps {
@@ -20,9 +21,11 @@ export interface BacklogDialogProps {
 function foreignLabel(story: Story, nameOf: BacklogDialogProps['nameOf']): string {
   return backlogByOwner(story)
     .filter((g) => g.ownerId !== story.personId)
-    .map((g) => `${g.eps.map((e) => epLabel(e.ep)).join(', ')} ของ ${nameOf(g.ownerId)}`)
+    .map((g) => `${g.eps.map((e) => epLabel(e.ep)).join(', ')} ของ ${nameOf(g.ownerId) || UNKNOWN}`)
     .join(' · ')
 }
+
+const isNumEp = (ep: string) => epLabel(ep) !== ep.trim()
 
 export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
   const confirm = useConfirm()
@@ -38,7 +41,7 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
   }
 
   async function remove(id: string, ep: string) {
-    if (await confirm({ message: `ลบตอน ${epLabel(ep)} ที่เพิ่มผิด? (ไม่นับว่าทำแล้ว)` })) await removeBacklog(id)
+    if (await confirm({ message: `ลบ${isNumEp(ep) ? epLabel(ep) : ` "${ep}"`} ที่เพิ่มผิด? (ไม่นับว่าทำแล้ว)` })) await removeBacklog(id)
   }
 
   async function clearAll() {
@@ -50,7 +53,14 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
   }
 
   return (
-    <Dialog open modal={false} onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open
+      modal={false}
+      onOpenChange={(o, details) => {
+        // The undo bar and confirm popups live outside this popup; pressing them is not a dismissal.
+        if (!o && details.reason !== 'outside-press' && details.reason !== 'focus-out') onClose()
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{`ตอนที่ค้าง — ${storyLabel(story)}${foreign ? ` · ${foreignLabel(story, nameOf)}` : ''}`}</DialogTitle>
@@ -63,7 +73,7 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
           <div className="grid gap-2">
             {groups.map((g) => (
               <div key={g.ownerId ?? 'none'} className="flex flex-wrap items-center gap-1.5">
-                {foreign && g.ownerId !== story.personId && <span className="text-xs text-muted-foreground">{nameOf(g.ownerId)}ต้องเคลียร์</span>}
+                {foreign && g.ownerId !== story.personId && <span className="text-xs text-muted-foreground">{nameOf(g.ownerId) || UNKNOWN}ต้องเคลียร์</span>}
                 {g.eps.map((ep) => (
                   <span key={ep.id} className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-sm">
                     {epLabel(ep.ep)}
