@@ -1,9 +1,12 @@
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { AppShell } from '@/features/shell/AppShell'
+import { AdminLayout } from '@/features/admin/AdminLayout'
+import { TeamsPage } from '@/features/admin/teams/TeamsPage'
+import { Toaster } from '@/components/ui/sonner'
 import { TodayPage } from '@/features/today/TodayPage'
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
@@ -17,12 +20,17 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route element={<AppShell />}>
               <Route index element={<TodayPage />} />
-              {/* Tasks 7-9 replace this placeholder with the back office routes */}
-              <Route path="admin/*" element={<ComingSoon />} />
+              <Route path="admin" element={<AdminLayout />}>
+                <Route index element={<Navigate to="teams" replace />} />
+                <Route path="teams" element={<TeamsPage />} />
+                {/* Tasks 8-9 add people and accounts here */}
+                <Route path="*" element={<ComingSoon />} />
+              </Route>
               <Route path="*" element={<ComingSoon />} />
             </Route>
           </Routes>
         </HashRouter>
+        <Toaster />
       </AuthProvider>
     </QueryClientProvider>
   )

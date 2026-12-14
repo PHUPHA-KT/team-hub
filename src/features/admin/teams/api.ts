@@ -1,0 +1,93 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase'
+import { queryClient } from '@/lib/queryClient'
+
+export interface TeamMember {
+  personId: string
+  name: string
+  role: 'lead' | 'member'
+}
+
+export interface Team {
+  id: string
+  name: string
+  sort: number
+  splitRotate: string[]
+  splitLast: string | null
+  members: TeamMember[]
+}
+
+interface TeamRow {
+  id: string
+  name: string
+  sort: number
+  split_rotate: string[]
+  split_last: string | null
+  team_members: {
+    role: string
+    person_id: string
+    people: { id: string; name: string; deleted_at: string | null } | { id: string; name: string; deleted_at: string | null }[] | null
+  }[]
+}
+
+export function useTeams(): UseQueryResult<Team[]> {
+  return useQuery({
+    queryKey: ['teams'],
+    queryFn: async (): Promise<Team[]> => {
+      const { data, error } = await supabase
+        .from('teams')
+        .select('id, name, sort, split_rotate, split_last, deleted_at, team_members(role, person_id, people(id, name, deleted_at))')
+        .is('deleted_at', null)
+        .order('sort')
+      if (error) throw error
+      return ((data ?? []) as unknown as TeamRow[]).map((t) => ({
+        id: t.id,
+        name: t.name,
+        sort: t.sort,
+        splitRotate: t.split_rotate ?? [],
+        splitLast: t.split_last,
+        members: t.team_members.flatMap((m) => {
+          const p = Array.isArray(m.people) ? m.people[0] : m.people
+          if (!p || p.deleted_at) return []
+          return [{ personId: m.person_id, name: p.name, role: (m.role === 'lead' ? 'lead' : 'member') as 'lead' | 'member' }]
+        }),
+      }))
+    },
+  })
+}
+
+export interface TeamPatch {
+  name?: string
+  sort?: number
+  split_rotate?: string[]
+  split_last?: string | null
+}
+
+type PgError = { message: string; code?: string }
+
+function fail(err: PgError): false {
+  toast.error(err.code === '23505' ? 'ชื่อนี้มีอยู่แล้ว' : err.message)
+  return false
+}
+
+async function done(): Promise<true> {
+  await Promise.all([queryClient.invalidateQueries({ queryKey: ['teams'] }), queryClient.invalidateQueries({ queryKey: ['me'] })])
+  return true
+}
+
+/** Each mutation resolves true on success; on a Postgres error it toasts the message and resolves false. */
+export async function createTeam(name: string, sort = 0): Promise<boolean> {
+  const { error } = await supabase.from('teams').insert({ name: name.trim(), sort })
+  return error ? fail(error) : done()
+}
+
+export async function updateTeam(id: string, patch: TeamPatch): Promise<boolean> {
+  const { error } = await supabase.from('teams').update(patch).eq('id', id)
+  return error ? fail(error) : done()
+}
+
+export async function softDeleteTeam(id: string): Promise<boolean> {
+  const { error } = await supabase.from('teams').update({ deleted_at: new Date().toISOString() }).eq('id', id)
+  return error ? fail(error) : done()
+}
