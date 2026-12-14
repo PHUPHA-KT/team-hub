@@ -142,4 +142,18 @@ describe('NewStoriesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
     expect(api.deleteNewStory).toHaveBeenCalledWith('c1')
   })
+
+  test('a tick in flight disables its checkbox, so a second click sends nothing and offers one undo', async () => {
+    let release: (v: boolean) => void = () => {}
+    api.setTick.mockImplementationOnce(() => new Promise<boolean>((r) => { release = r }))
+    setup()
+    const box = within(cardEl('18-27')).getByRole('checkbox', { name: /สมศรี/ })
+    await userEvent.click(box)
+    expect(box).toBeDisabled()
+    await userEvent.click(box)
+    expect(api.setTick).toHaveBeenCalledTimes(1)
+    release(true)
+    expect(await screen.findAllByText('ติ๊ก สมศรี "18-27"')).toHaveLength(1)
+    expect(box).not.toBeDisabled()
+  })
 })

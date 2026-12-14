@@ -43,6 +43,7 @@ function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageP
   const [mineOnly, setMineOnly] = useState(false)
   const [showDone, setShowDone] = useState(false)
   const [dlg, setDlg] = useState<Dlg>(null)
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const [now] = useState(() => new Date())
 
   useEffect(() => {
@@ -76,7 +77,20 @@ function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageP
   const multiTeam = !viewTeamId && scopeTeams.length > 1
 
   async function tick(c: NewStory, personId: string, on: boolean) {
-    if (!(await setTick(c.id, personId, on))) return
+    const key = `${c.id}:${personId}`
+    if (pending.has(key)) return
+    setPending((s) => new Set(s).add(key))
+    let ok = false
+    try {
+      ok = await setTick(c.id, personId, on)
+    } finally {
+      setPending((s) => {
+        const n = new Set(s)
+        n.delete(key)
+        return n
+      })
+    }
+    if (!ok) return
     const who = nameOf(personId)
     undo.offer(`${on ? 'ติ๊ก' : 'เอาติ๊กออก'} ${who} "${c.code}"`, () => setTick(c.id, personId, !on))
   }
@@ -94,6 +108,7 @@ function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageP
       canTick={!me.isBackup && (me.isAdmin || myTeamIds.includes(c.teamId))}
       canLead={!me.isBackup && isLeadOf(me, c.teamId)}
       now={now}
+      pendingTicks={new Set([...pending].filter((k) => k.startsWith(`${c.id}:`)).map((k) => k.slice(c.id.length + 1)))}
       teamTag={multiTeam ? teams.find((t) => t.id === c.teamId)?.name : undefined}
       onTick={(card, p, on) => void tick(card, p, on)}
       onEdit={(card) => setDlg({ kind: 'form', card })}

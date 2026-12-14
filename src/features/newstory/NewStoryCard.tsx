@@ -13,6 +13,8 @@ export interface NewStoryCardProps {
   nameOf: (personId: string) => string
   canTick: boolean
   canLead: boolean
+  /** Ticks whose RPC is still in flight (personIds); their boxes stay disabled. */
+  pendingTicks?: ReadonlySet<string>
   /** Team name tag, shown when several teams are in view. */
   teamTag?: string
   /** Current time for the age label (real elapsed time, Ref §2). */
@@ -31,7 +33,7 @@ const BADGE = {
   none: { text: 'ยังไม่เริ่ม', cls: 'bg-muted text-muted-foreground' },
 } as const
 
-export function NewStoryCard({ card, members, nameOf, canTick, canLead, teamTag, now, onTick, onEdit, onDelete, onSplit, onPromote }: NewStoryCardProps) {
+export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingTicks, teamTag, now, onTick, onEdit, onDelete, onSplit, onPromote }: NewStoryCardProps) {
   const ids = members.map((m) => m.personId)
   const p = progress(ids, new Set(Object.keys(card.ticks)))
   const g = group(p)
@@ -63,7 +65,7 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, teamTag,
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {teamTag && <span className="text-xs text-muted-foreground">{teamTag}</span>}
         {members.map((m) => (
-          <TickBox key={m.personId} label={m.name} eps={eps?.[m.personId]} on={m.personId in card.ticks} disabled={!canTick} onChange={(on) => onTick(card, m.personId, on)} />
+          <TickBox key={m.personId} label={m.name} eps={eps?.[m.personId]} on={m.personId in card.ticks} disabled={!canTick || !!pendingTicks?.has(m.personId)} onChange={(on) => onTick(card, m.personId, on)} />
         ))}
         {departed.map((id) => (
           <TickBox key={id} label={`${nameOf(id) || 'อดีตสมาชิก'} (ออกจากทีม)`} eps={eps?.[id]} on={id in card.ticks} disabled onChange={() => {}} />

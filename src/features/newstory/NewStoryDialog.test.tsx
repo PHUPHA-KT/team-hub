@@ -6,18 +6,22 @@ import { NewStoryDialog } from './NewStoryDialog'
 
 const toastError = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }))
-vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: meOf({ role: 'lead' }) }) }))
+vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: meOf({ role: 'lead', isAdmin: true }) }) }))
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => ({ prefs: { viewTeamId: 't1' } }) }))
-vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1] }) }))
+vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1, { ...team1, id: 't2', name: 'ทีม2' }] }) }))
 const api = vi.hoisted(() => ({
   createNewStory: vi.fn(() => Promise.resolve('n1' as string | null)),
   updateNewStory: vi.fn(() => Promise.resolve(true)),
   newStoryFromSchedule: vi.fn(() => Promise.resolve('n2' as string | null)),
   codeConflicts: vi.fn(() => Promise.resolve([] as { kind: string; code: string; teamName: string | null }[])),
 }))
-vi.mock('./api', () => ({ ...api, useSchedule: () => ({ data: [{ id: 's1', chainId: 'chain-s1' }] }) }))
+const sched = vi.hoisted(() => ({ data: [{ id: 's1', chainId: 'chain-s1' }] as { id: string; chainId: string }[] | undefined }))
+vi.mock('./api', () => ({ ...api, useSchedule: () => ({ data: sched.data }) }))
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  sched.data = [{ id: 's1', chainId: 'chain-s1' }]
+})
 
 const open = (props: Partial<React.ComponentProps<typeof NewStoryDialog>> = {}) =>
   render(<NewStoryDialog card={null} onClose={vi.fn()} {...props} />)
@@ -76,5 +80,19 @@ describe('NewStoryDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
     expect(toastError).toHaveBeenCalledWith('ใส่วันที่ของเดือน เช่น 8, 18, 28')
     expect(api.createNewStory).not.toHaveBeenCalled()
+  })
+
+  test('from a schedule entry: save stays disabled until the entry (and its chain) is loaded', () => {
+    sched.data = undefined
+    open({ fromScheduleId: 's1', initial: { code: '18-29' } })
+    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeDisabled()
+  })
+
+  test('the team select shows when adding but not when editing', () => {
+    const { unmount } = open()
+    expect(screen.getByLabelText('ทีม')).toBeInTheDocument()
+    unmount()
+    open({ card: { id: 'c1', teamId: 't1', code: '18-27', link: '', gdrive: '', days: [], monthDates: [], chainId: 'x' } as never })
+    expect(screen.queryByLabelText('ทีม')).not.toBeInTheDocument()
   })
 })

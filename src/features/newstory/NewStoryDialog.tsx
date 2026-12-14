@@ -43,6 +43,8 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
   const { data: teams = [] } = useTeams()
   const { data: schedule = [] } = useSchedule()
   const { check, dialog, open: checking } = useCodeCheck()
+  // Until the entry's chain is known the check would flag the entry's own code.
+  const awaitingChain = fromScheduleId !== undefined && !schedule.some((e) => e.id === fromScheduleId)
 
   const writable = teams.filter((t) => me && isLeadOf(me, t.id))
   const seed = card ?? initial
@@ -93,7 +95,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
             <DialogHeader>
               <DialogTitle>{title ?? (card ? 'แก้ไขเรื่องเปิดใหม่' : 'เพิ่มเรื่องเปิดใหม่')}</DialogTitle>
             </DialogHeader>
-            {writable.length > 1 && (
+            {!card && writable.length > 1 && (
               <Field id="nd-team" label="ทีม">
                 <select id="nd-team" className={selectCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
                   {writable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -115,7 +117,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
             </fieldset>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
-              <Button type="submit" disabled={busy}>บันทึก</Button>
+              <Button type="submit" disabled={busy || awaitingChain}>บันทึก</Button>
             </DialogFooter>
           </form>
         </DialogContent>
