@@ -167,8 +167,10 @@ alter table public.income enable row level security;
 revoke all on public.coin_platforms, public.expenses, public.coin_usage, public.income from anon;
 revoke all on public.coin_platforms, public.expenses, public.coin_usage, public.income from authenticated;
 grant select, insert, update on public.coin_platforms to authenticated;
-grant select, insert, update on public.expenses to authenticated;
-grant select, insert, update on public.coin_usage to authenticated;
+grant select, update on public.expenses to authenticated;
+grant insert (platform, amount, date, note, coins, reimbursed) on public.expenses to authenticated;
+grant select, update on public.coin_usage to authenticated;
+grant insert (team_id, platform, coins, note) on public.coin_usage to authenticated;
 grant select on public.income to authenticated;
 
 -- ── realtime ────────────────────────────────────────────────────────────────

@@ -24,11 +24,13 @@ $$;
 create or replace function public.story_platform(p_link text) returns text
 language sql stable as $$
   select p.key
-  from public.coin_platforms p
+  from public.coin_platforms p,
+       lateral (select coalesce(public.link_host(p.host), lower(btrim(p.host))) as h) ph
   where btrim(p.host) <> ''
+    and ph.h <> ''
     and public.link_host(p_link) is not null
-    and (public.link_host(p_link) = lower(btrim(p.host))
-         or right(public.link_host(p_link), length(btrim(p.host)) + 1) = '.' || lower(btrim(p.host)))
+    and (public.link_host(p_link) = ph.h
+         or right(public.link_host(p_link), length(ph.h) + 1) = '.' || ph.h)
   order by p.sort
   limit 1;
 $$;
@@ -207,11 +209,11 @@ begin
     into v_rows, v_eps, v_before, v_after
   from public.coin_usage
   where story_id = p_story and backlog_ep_id is not null and deleted_at is null
-    and coins <> v_per * cardinality(eps);
+    and platform = v_platform and coins <> v_per * cardinality(eps);
   if p_apply and v_rows > 0 then
     update public.coin_usage set coins = v_per * cardinality(eps)
     where story_id = p_story and backlog_ep_id is not null and deleted_at is null
-      and coins <> v_per * cardinality(eps);
+      and platform = v_platform and coins <> v_per * cardinality(eps);
   end if;
   return jsonb_build_object('rows', v_rows, 'eps', v_eps, 'before', v_before, 'after', v_after);
 end;
@@ -226,6 +228,9 @@ declare
   v_row public.income;
   v_amount numeric := case when p_amount = 0 then null else p_amount end;
 begin
+  if public.is_backup() then
+    raise exception 'ไม่มีสิทธิ์ในทีมนี้' using errcode = 'P0001';
+  end if;
   if p_month is null or p_month !~ '^\d{4}-(0[1-9]|1[0-2])$' then
     raise exception 'ใส่ยอดเดือนให้ถูก' using errcode = 'P0001';
   end if;

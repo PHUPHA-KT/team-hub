@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(76);
+select plan(86);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -54,6 +54,10 @@ insert into public.stories (id, team_id, person_id, code, name, link, coins_per_
 select is(public.story_platform('https://m.lezhin.com/x'), 'lezhin', 'sub-domain still matches');
 select is(public.story_platform('https://xlezhin.com/x'), null, 'look-alike host does not match');
 select is(public.link_host('  https://www.ridibooks.com/a  '), 'ridibooks.com', 'link_host trims');
+update public.coin_platforms set host = 'https://www.ridibooks.com/' where key = 'ridi';
+select is(public.story_platform('https://select.ridibooks.com/x'), 'ridi', 'admin-entered url host still matches (normalised)');
+select is(public.story_platform('https://ridibooks.com/'), 'ridi', 'and the bare domain too');
+update public.coin_platforms set host = 'ridibooks.com' where key = 'ridi';
 
 -- ── Grants ──────────────────────────────────────────────────────────────────
 select is((select count(*)::int from information_schema.role_table_grants
@@ -159,6 +163,18 @@ select is(public.recalc_story_coins('d3000000-0000-0000-0000-000000000001', fals
   '{"rows":0,"eps":0,"before":0,"after":0}'::jsonb, 'recalc is idempotent');
 select is(public.recalc_story_coins('d3000000-0000-0000-0000-000000000003', true),
   '{"rows":0,"eps":0,"before":0,"after":0}'::jsonb, 'recalc with no platform returns zeros');
+select act_none();
+update public.stories set link = 'https://lezhin.com/x' where id = 'd3000000-0000-0000-0000-000000000001';
+update public.stories set coins_per_ep = 50 where id = 'd3000000-0000-0000-0000-000000000001';
+select act_as('lead1@test.local');
+select is(public.recalc_story_coins('d3000000-0000-0000-0000-000000000001', false),
+  '{"rows":0,"eps":0,"before":0,"after":0}'::jsonb, 'recalc preview ignores rows of another platform');
+select is(public.recalc_story_coins('d3000000-0000-0000-0000-000000000001', true),
+  '{"rows":0,"eps":0,"before":0,"after":0}'::jsonb, 'recalc apply ignores rows of another platform');
+select is((select sum(coins) from public.coin_usage where story_id = 'd3000000-0000-0000-0000-000000000001' and deleted_at is null and platform = 'ridi'),
+  400::numeric, 'ridi rows untouched after link change');
+select act_none();
+update public.stories set link = 'https://ridibooks.com/books/1', coins_per_ep = 200 where id = 'd3000000-0000-0000-0000-000000000001';
 select act_as('member1@test.local');
 select throws_ok($$select public.recalc_story_coins('d3000000-0000-0000-0000-000000000001', false)$$,
   'P0001', 'เฉพาะหัวหน้าทีม', 'member cannot recalc');
@@ -168,11 +184,15 @@ select throws_ok($$select public.recalc_story_coins('d3000000-0000-0000-0000-000
 
 -- ── Expenses ────────────────────────────────────────────────────────────────
 select act_as('lead1@test.local');
-insert into public.expenses (id, platform, amount, coins, created_by)
-values ('e1000000-0000-0000-0000-000000000001', 'Ridi', 175, 5000, 'a0000000-0000-0000-0000-000000000004');
+select throws_ok($$insert into public.expenses (platform, amount, created_by)
+  values ('Ridi', 1, 'a0000000-0000-0000-0000-000000000004')$$, '42501', null, 'forged created_by insert is denied');
+select throws_ok($$insert into public.expenses (platform, amount, legacy_id) values ('Ridi', 1, 'x')$$,
+  '42501', null, 'expense legacy_id insert is denied');
+insert into public.expenses (platform, amount, coins, note) values ('Ridi', 175, 5000, 'e1');
 select act_none();
+update public.expenses set id = 'e1000000-0000-0000-0000-000000000001' where note = 'e1';
 select is((select created_by from public.expenses where id = 'e1000000-0000-0000-0000-000000000001'),
-  'a0000000-0000-0000-0000-000000000002'::uuid, 'forged created_by is overwritten');
+  'a0000000-0000-0000-0000-000000000002'::uuid, 'created_by is the caller');
 select act_as('lead2@test.local');
 select is(public.rc($q$update public.expenses set note = 'x' where id = 'e1000000-0000-0000-0000-000000000001'$q$), 0, 'other lead cannot update');
 select act_as('admin@test.local');
@@ -192,8 +212,16 @@ select throws_ok($$insert into public.expenses (platform, amount) values ('Ridi'
 
 -- ── Manual coin usage ───────────────────────────────────────────────────────
 select act_as('lead1@test.local');
-insert into public.coin_usage (id, team_id, platform, coins, note)
-values ('e2000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'ridi', 10, 'manual');
+insert into public.coin_usage (team_id, platform, coins, note)
+values ('c0000000-0000-0000-0000-000000000001', 'ridi', 10, 'manual');
+select act_none();
+update public.coin_usage set id = 'e2000000-0000-0000-0000-000000000001' where note = 'manual';
+select act_as('lead1@test.local');
+select throws_ok($$insert into public.coin_usage (team_id, platform, coins, legacy_id)
+  values ('c0000000-0000-0000-0000-000000000001', 'ridi', 10, 'x')$$, '42501', null, 'usage legacy_id insert is denied');
+select throws_ok($$insert into public.coin_usage (team_id, platform, coins, by_person)
+  values ('c0000000-0000-0000-0000-000000000001', 'ridi', 10, 'b0000000-0000-0000-0000-000000000003')$$,
+  '42501', null, 'usage by_person insert is denied');
 select is((select count(*)::int from public.coin_usage where id = 'e2000000-0000-0000-0000-000000000001'), 1, 'lead inserts manual usage for own team');
 select throws_ok($$insert into public.coin_usage (team_id, platform, coins)
   values ('c0000000-0000-0000-0000-000000000002', 'ridi', 10)$$, '42501', null, 'cannot insert for another team');
@@ -253,6 +281,9 @@ select throws_ok($$insert into public.income (team_id, story_id, month, amount)
 select is((select count(*)::int from public.income where team_id = 'c0000000-0000-0000-0000-000000000001' and story_id = 'd3000000-0000-0000-0000-000000000003'), 2, 'lead reads income of own team');
 select act_as('member1@test.local');
 select is((select count(*)::int from public.income), 0, 'member cannot read income');
+select act_as('backup@test.local');
+select throws_ok($$select public.set_income('d3000000-0000-0000-0000-000000000003', '2026-03', 1)$$,
+  'P0001', 'ไม่มีสิทธิ์ในทีมนี้', 'backup cannot set income');
 
 select act_none();
 update public.stories set team_id = 'c0000000-0000-0000-0000-000000000002' where id = 'd3000000-0000-0000-0000-000000000003';
