@@ -180,19 +180,19 @@ async function writeRows(
   ...keys: string[]
 ): Promise<boolean> {
   const { data, error } = await run()
-  if (error) return fail(error, true)
+  if (error) return error.code === '42501' ? fail({ message: NO_RIGHTS }) : fail(error, true)
   if (!data || data.length === 0) return fail({ message: NO_RIGHTS })
   await inv(...keys)
   return true
 }
 
-async function insertId(table: 'new_stories' | 'schedule_entries', row: Record<string, unknown>, key: string): Promise<string | null> {
+async function insertId(table: 'new_stories' | 'schedule_entries', row: Record<string, unknown>, ...keys: string[]): Promise<string | null> {
   const { data, error } = await supabase.from(table).insert(row as never).select('id').single()
   if (error) {
     fail(error, true)
     return null
   }
-  await inv(key)
+  await inv(...keys)
   return (data as { id: string }).id
 }
 
@@ -207,10 +207,13 @@ function newStoryColumns(p: Partial<NewStoryInput>): Record<string, unknown> {
   return out
 }
 
-export const createNewStory = (input: NewStoryInput) => insertId('new_stories', newStoryColumns(input), 'newStories')
+export const createNewStory = (input: NewStoryInput) => insertId('new_stories', newStoryColumns(input), 'newStories', 'schedule')
 
+// Codes feed next_serials(), which is cached under 'schedule'. An empty patch is a no-op.
 const updateNew = (id: string, patch: Record<string, unknown>) =>
-  writeRows(() => supabase.from('new_stories').update(patch as never).eq('id', id).select('id'), 'newStories')
+  Object.keys(patch).length === 0
+    ? Promise.resolve(true)
+    : writeRows(() => supabase.from('new_stories').update(patch as never).eq('id', id).select('id'), 'newStories', 'schedule')
 
 export const updateNewStory = (id: string, patch: Partial<NewStoryInput>) => updateNew(id, newStoryColumns(patch))
 export const deleteNewStory = (id: string) => updateNew(id, { deleted_at: new Date().toISOString() })
@@ -223,7 +226,7 @@ export const saveSplit = (id: string, from: number, to: number, order: string[])
 
 /** Creates the story in the regular work list. Invalidates stories too (the new row) and newStories (promoted state). */
 export const promoteNewStory = (id: string, storyInput: StoryInput) =>
-  rpcId('promote_new_story', { p_id: id, p_story: storyColumns(storyInput) as never }, 'newStories', 'stories')
+  rpcId('promote_new_story', { p_id: id, p_story: storyColumns(storyInput) as never }, 'newStories', 'stories', 'schedule')
 
 export const newStoryFromSchedule = (scheduleId: string, input: NewStoryInput) =>
   rpcId('new_story_from_schedule', { p_schedule: scheduleId, p_new: newStoryColumns(input) as never }, 'newStories', 'schedule')
@@ -243,7 +246,9 @@ function scheduleColumns(p: Partial<ScheduleInput>): Record<string, unknown> {
 export const createSchedule = (input: ScheduleInput) => insertId('schedule_entries', scheduleColumns(input), 'schedule')
 
 const updateSched = (id: string, patch: Record<string, unknown>) =>
-  writeRows(() => supabase.from('schedule_entries').update(patch as never).eq('id', id).select('id'), 'schedule')
+  Object.keys(patch).length === 0
+    ? Promise.resolve(true)
+    : writeRows(() => supabase.from('schedule_entries').update(patch as never).eq('id', id).select('id'), 'schedule')
 
 export const updateSchedule = (id: string, patch: Partial<ScheduleInput>) => updateSched(id, scheduleColumns(patch))
 export const deleteSchedule = (id: string) => updateSched(id, { deleted_at: new Date().toISOString() })

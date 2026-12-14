@@ -140,6 +140,28 @@ describe('newstory mutations', () => {
     expect(toastError).toHaveBeenCalledWith('รหัสนี้มีอยู่แล้ว')
   })
 
+  test('create/update/delete/promote new story invalidate schedule (serials)', async () => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    await createNewStory({ teamId: 't1', code: 'x', link: '', gdrive: '', days: [], monthDates: [] })
+    await updateNewStory('n1', { code: 'y' })
+    await deleteNewStory('n1')
+    state.rpc = { data: 's9', error: null }
+    await promoteNewStory('n1', { teamId: 't1' } as StoryInput)
+    expect(spy.mock.calls.filter((c) => (c[0] as { queryKey: string[] }).queryKey[0] === 'schedule')).toHaveLength(4)
+  })
+
+  test('updateNewStory/updateSchedule with an empty patch do nothing', async () => {
+    expect(await updateNewStory('n1', {})).toBe(true)
+    expect(await updateSchedule('sc1', {})).toBe(true)
+    expect(writes).toEqual([])
+  })
+
+  test('saveTeamNote maps a 42501 RLS error to ไม่มีสิทธิ์', async () => {
+    state.write = { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } }
+    expect(await saveTeamNote('t1', 'x')).toBe(false)
+    expect(toastError).toHaveBeenCalledWith('ไม่มีสิทธิ์')
+  })
+
   test('createNewStory returns the id and inserts snake_case', async () => {
     expect(await createNewStory({ teamId: 't1', code: 'x', link: 'l', gdrive: 'g', days: ['จันทร์'], monthDates: [2] })).toBe('n1')
     expect(writes[0]).toEqual({
