@@ -83,3 +83,29 @@ insert into public.day_links (day, url, label, sort) values
   ('จันทร์', 'https://example.com/mon-b', 'ลิงก์จันทร์ ข', 2),
   ('พุธ', 'https://example.com/wed-a', 'ลิงก์พุธ ก', 1),
   ('พุธ', 'https://example.com/wed-b', '', 2);
+
+-- ── Phase 3 fixtures (fabricated) ───────────────────────────────────────────
+-- Phase-2 seed story codes (1-1 … 2-3, 0-1) hold no series-18/11 keys, so these cannot clash.
+insert into public.schedule_entries (id, team_id, code, open_date, first_date, person_id, link, note, status, sent_to_new) values
+  ('f0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', '18-28-ตัวอย่างหนึ่ง', '2027-01-10', '2027-01-03',
+    'b0000000-0000-0000-0000-000000000003', 'https://example.com/sch1', 'ตัวอย่างกำหนดการ', 'preparing', true),
+  ('f0000000-0000-0000-0000-000000000002', null, '18-29-ตัวอย่างสอง', '2027-01-17', null,
+    null, '', '', 'planned', false);
+
+-- Chain link schedule → new story: trusted path sets app.chain_ok and passes the schedule's chain_id.
+select set_config('app.chain_ok', 'on', true);
+insert into public.new_stories (id, team_id, code, link, gdrive, days, month_dates, from_schedule_id, chain_id) values
+  ('f0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-000000000001', '18-28-ตัวอย่างหนึ่ง',
+    'https://example.com/ns1', 'https://example.com/nsd1', '{จันทร์}', '{}', 'f0000000-0000-0000-0000-000000000001',
+    (select chain_id from public.schedule_entries where id = 'f0000000-0000-0000-0000-000000000001'));
+select set_config('app.chain_ok', 'off', true);
+insert into public.new_stories (id, team_id, code, link, days, month_dates) values
+  ('f0000000-0000-0000-0000-000000000012', 'c0000000-0000-0000-0000-000000000002', '11-5-ตัวอย่างสาม',
+    'https://example.com/ns2', '{ตามวันที่}', '{8,18}');
+
+insert into public.new_story_ticks (new_story_id, person_id) values
+  ('f0000000-0000-0000-0000-000000000011', 'b0000000-0000-0000-0000-000000000003'),
+  ('f0000000-0000-0000-0000-000000000012', 'b0000000-0000-0000-0000-000000000004');
+
+insert into public.team_notes (team_id, text) values
+  ('c0000000-0000-0000-0000-000000000001', 'โน้ตทีมตัวอย่าง');

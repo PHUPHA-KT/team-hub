@@ -53,9 +53,11 @@ values ('d1000000-0000-0000-0000-0000000000f1', 'c0000000-0000-0000-0000-0000000
 select throws_ok($$insert into public.stories (team_id, name, code)
   values ('c0000000-0000-0000-0000-000000000002', 't2', ' 7-1 ')$$,
   '23505', null, 'duplicate code (trimmed) rejected');
-insert into public.stories (team_id, name, code, deleted_at)
-values ('c0000000-0000-0000-0000-000000000002', 't3', '7-1', now());
-select pass('soft-deleted duplicate code allowed');
+-- phase 3: soft-deleted rows keep holding their code key (chain-scoped claims), so a deleted
+-- duplicate in another chain is now rejected too.
+select throws_ok($$insert into public.stories (team_id, name, code, deleted_at)
+  values ('c0000000-0000-0000-0000-000000000002', 't3', '7-1', now())$$,
+  '23505', null, 'soft-deleted duplicate code in another chain rejected (phase 3 claims)');
 
 -- ep_key
 insert into public.backlog_episodes (id, story_id, ep) values
