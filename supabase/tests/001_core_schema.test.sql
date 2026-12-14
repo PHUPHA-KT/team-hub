@@ -39,7 +39,10 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002"}', true);
 select is(public.is_lead_of('c0000000-0000-0000-0000-000000000001'), true, 'lead1 leads live team1');
 reset role;
+-- Maintenance-style update (no JWT), so the Task 3 guard triggers do not apply.
+select set_config('request.jwt.claims', '', true);
 update public.teams set deleted_at = now() where id = 'c0000000-0000-0000-0000-000000000001';
+select set_config('request.jwt.claims', '{"sub":"a0000000-0000-0000-0000-000000000002"}', true);
 set local role authenticated;
 select is(public.is_lead_of('c0000000-0000-0000-0000-000000000001'), false, 'no lead rights on soft-deleted team');
 select is(public.is_lead_anywhere(), false, 'not lead anywhere after team soft-deleted');
