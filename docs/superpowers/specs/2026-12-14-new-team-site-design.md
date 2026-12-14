@@ -75,7 +75,6 @@
 - หน้าเงิน (ค่าใช้จ่าย, เหรียญ, รายได้): admin + lead เท่านั้น
   - ค่าใช้จ่าย/เหรียญที่ซื้อ ใช้บัญชีร่วมข้ามทีม → เป็นของกลาง (ไม่มี team) lead ทุกทีมเห็นทั้งหมด แก้ได้เฉพาะ admin หรือคนที่สร้าง
   - coin_usage / income มี team → lead เห็น/แก้ทีมตัวเอง admin ทั้งหมด
-- บัญชีทีม (ledger) ผูกกับทีม (ทีม 5 คน): สมาชิกทีมนั้น **ดูได้** lead/admin แก้ · `sync_url` (Apps Script endpoint เขียนชีตได้โดยไม่ต้อง auth) อ่านได้เฉพาะ lead/admin
 - อำนาจ lead เรื่องคน: เพิ่ม `people` ใหม่ได้, ดึงคนที่ยังไม่มีทีมเข้าทีมตัวเองได้, เอาคนออกจากทีมตัวเองได้ · **ทำไม่ได้:** ดึงคนจากทีมอื่น, ตั้ง/ถอด lead, ผูกบัญชี login, ตั้ง admin — เป็นของ admin
 - ย้ายคนข้ามทีม (admin หรือ lead ทั้งสองทีม): ย้ายเฉพาะเรื่องที่คนนั้นถือในทีมที่ออก ไปทีมใหม่ (backlog ตามเรื่องไป) · new_stories/split ที่ค้างอยู่ไม่ย้าย · ทำใน RPC transaction เดียว
 - **บทบาท `backup`** (นอก 3 ระดับ): `profiles.is_backup` อ่านได้ทุกตาราง เขียนไม่ได้ ใช้กับบัญชี backup รายวัน (ซึ่งช่วยกัน free tier pause ด้วย)
@@ -85,7 +84,7 @@
 - Vite + React + TypeScript, React Router (`HashRouter` เพราะ Pages), TanStack Query (cache + invalidate), Tailwind + shadcn/ui (ตาราง/ฟอร์ม/dialog), `@supabase/supabase-js`
 - Supabase CLI: migrations SQL ใน `supabase/migrations/`, generate types (`supabase gen types`)
 - Realtime: `postgres_changes` ต่อตาราง → invalidate query (RLS บังคับกับ realtime ด้วย)
-- Test: Vitest (logic: วัน/สัปดาห์ 20:00, split rotation, ledger math, xlsx), pgTAP หรือสคริปต์ SQL ทดสอบ RLS ต่อ role
+- Test: Vitest (logic: วัน/สัปดาห์ 20:00, split rotation, xlsx), pgTAP หรือสคริปต์ SQL ทดสอบ RLS ต่อ role
 - Deploy: GitHub Actions build → Pages repo ใหม่ `team-hub`
 - Staging (call): ก่อนสลับเว็บ ข้อมูลตารางใหม่ทิ้งได้ ใช้ environment เดียว หลังสลับ สร้าง Supabase project ฟรีอีกตัวเป็น staging (schema เดียวกันจาก migrations) + deploy path `/staging/`
 - โครง: `src/features/<feature>/` (api.ts, hooks, components, page) + `src/lib/` (supabase, dates, permissions) + `src/admin/`
@@ -116,7 +115,7 @@
 - `coin_usage` (team_id, platform, coins, eps text[], story_id, date, note)
 - `income` (team_id, story_id, month, amount) unique(story_id, month)
 
-**บัญชีทีม (ledger)** — แยก kind เดิมเป็นตาราง: `ledger_settings`(team_id, start_month, sheet_url, sync_url, sync_base jsonb), `ledger_members`(person_id nullable, name, opening, sort), `ledger_sites`(key, name, rate, is_total, sort), `ledger_stories`(name), `ledger_balances`(month, site_id, ledger_story_id, amount), `ledger_expenses`, `ledger_fixed`, `ledger_payments` ทุกตารางมี team_id
+**บัญชีทีม (ledger): ไม่มีในเว็บใหม่** — ผู้ใช้ตัดสิน: ทีม 5 คนกลับไปใช้ Google Sheet อย่างเดียว ไม่มีตาราง ledger ไม่มี sync
 
 **ระบบ**
 - `audit_log` (at, user_id, table, row_id, action, diff jsonb) — trigger ทุกตาราง แทน activity เดิม (อ่านได้: admin ทั้งหมด, lead ทีมตัวเอง)
@@ -124,7 +123,7 @@
 
 ## 8. หน้า
 
-**หน้าบ้าน** (เมนูตาม role): งานประจำ (filters, workload, missed strip, season strip, ลิงก์รายวัน, backlog, undo) · ปฏิทิน (ลากวาง person×day) · เรื่องเปิดใหม่ (ติ๊ก, แบ่งตอน, promote, ประวัติ) · กำหนดการเปิดเรื่อง (สถานะ, เลขรันถัดไป, note) · ทุกเรื่อง + LC check · [lead+] ค่าใช้จ่าย + เหรียญ · [lead+] รายได้ + Excel · [ทีม ledger] บัญชีทีม · ถังขยะ (เฉพาะของที่ตัวเองมีสิทธิ์) · ประวัติ
+**หน้าบ้าน** (เมนูตาม role): งานประจำ (filters, workload, missed strip, season strip, ลิงก์รายวัน, backlog, undo) · ปฏิทิน (ลากวาง person×day) · เรื่องเปิดใหม่ (ติ๊ก, แบ่งตอน, promote, ประวัติ) · กำหนดการเปิดเรื่อง (สถานะ, เลขรันถัดไป, note) · ทุกเรื่อง + LC check · [lead+] ค่าใช้จ่าย + เหรียญ · [lead+] รายได้ + Excel · ถังขยะ (เฉพาะของที่ตัวเองมีสิทธิ์) · ประวัติ
 
 **หลังบ้าน** (`/admin`, admin + lead เห็นเฉพาะทีมตัวเอง): ทีม (สร้าง/ชื่อ/ลำดับแบ่งตอน) · คน (เพิ่มชื่อ, ผูกบัญชี login, ย้ายทีม — ย้ายเรื่องตาม) · สิทธิ์ (role ต่อทีม, admin flag) · ตั้งค่าเหรียญต่อแพลตฟอร์ม · audit log · สถานะ backup/ย้ายข้อมูล
 
@@ -142,7 +141,6 @@
 - ค่าใช้จ่าย: preset แพ็กเหรียญ 4 เว็บ, ติ๊กคืนเงินรายแถว/รายเดือน, กราฟรายเดือน
 - เหรียญ: ราคาเฉลี่ยบาท/เหรียญต่อเว็บ, ซื้อ/ใช้/คงเหลือ, ใช้ต่อทีม, บันทึกเองรวมคืนเหรียญ, นับอัตโนมัติตอนเพิ่มตอนค้าง
 - รายได้: กรอกรายเรื่องรายเดือน, กำไร = รายได้ − ค่าเหรียญ, การ์ดต่อทีม, Excel export/import (.xlsx/.csv)
-- บัญชีทีม: สรุป / ยอดเว็บ (ฐานเริ่มต้น, เตือนขาด/ลดลง, Excel) / เงินออก+โอน / ประวัติรายเดือน export / ตั้งค่า (คน เว็บ ค่าคงที่ รอบเริ่ม) + sync Google Sheet สองทาง + ตัวกันลบ mass-gone
 - ทั่วไป: แถบสลับทีม (ทีมตัวเอง/ทุกทีม), ธีมมืด/สว่าง, สถิติ + แจ้งเตือนงานค้าง, เตือน backup เกิน 36 ชม., วันตัด 20:00
 
 **เปลี่ยนวิธี (ผลเหมือนเดิมหรือดีกว่า)**
@@ -155,7 +153,18 @@
 - export/import JSON ทั้งก้อน → export JSON ทั้งหมด (admin) ยังมี / import ทั้งก้อนทับ **ตัดออก** เพราะข้ามสิทธิ์ ใช้สคริปต์ย้ายข้อมูล/กู้จาก backup แทน
 - staging prefix `stg_` → Supabase project staging แยก (หลังสลับ)
 
+**ตัดทิ้งตามที่ผู้ใช้สั่ง:** แท็บบัญชีทีม + sync Google Sheet ทั้งหมด (กลับไปใช้ชีตอย่างเดียว)
+
 **ตัดทิ้ง** (เป็นของค้างจากระบบเก่า): `team2_members`, ฟิลด์ `chapter`/`done` เดิม, seed map ในโค้ด
+
+### 8.2 อัปเกรดจากของเดิม (ตกลงแล้ว)
+- **เหรียญผูกกับตอนค้างรายตอน:** `coin_usage` อ้าง `backlog_episodes.id` ลบตอนที่เพิ่มผิด (ยังไม่ได้ทำ ไม่ใช่ ✕ ว่าทำเสร็จ) → คืนเหรียญอัตโนมัติ · UI แยกปุ่ม "เพิ่มผิด/ลบ" กับ "ทำแล้ว ✕"
+- **รหัสเรื่องห้ามซ้ำที่ DB** (unique ข้าม stories/new_stories/schedule) + เลขรันจาก RPC แบบ atomic
+- **แบ่งตอนหมุนคน** เลื่อน `split_next` ใน RPC transaction เดียว
+- **หน้าแรก "วันนี้ของฉัน"** ต่อบัญชี: งานวันนี้, ตอนค้างของฉัน, เรื่องใหม่ที่ยังไม่ติ๊ก (คนที่ไม่ได้ผูกชื่อ → เห็นหน้าทีม)
+- **ประวัติต่อเรื่อง** จาก audit log ไม่จำกัดเวลา
+- **ค้นหารวม** รหัส/ชื่อไทย/ชื่อต้นฉบับ ทุกตารางที่มีสิทธิ์
+- **Excel ใช้ library มาตรฐาน** (เช่น SheetJS/ExcelJS — ผู้สร้างเลือก) แทนตัวเขียนเอง
 
 ## 9. ย้ายข้อมูล
 
@@ -165,7 +174,7 @@
 - trash/activity เดิม: ไม่ย้าย (call) — เก็บ JSON dump ไว้ใน backup
 - รายงานผล: จำนวนต่อตาราง, ชื่อที่จับคู่ไม่ได้, รหัสซ้ำ
 - รันซ้ำได้ระหว่างพัฒนา (ล้างตารางใหม่แล้วย้ายใหม่ทั้งชุด); วันสลับ: ทุกคนหยุดใช้เว็บเก่า → รันรอบสุดท้าย → สคริปต์ตั้ง flag `cutover_done` ใน DB แล้ว**ปฏิเสธรันอีก** (ย้ายทางเดียว ครั้งสุดท้าย ไม่ merge) → ใช้เว็บใหม่ เว็บเก่าไม่ถูกแก้โค้ด ผู้ใช้ตัดสินเองว่าจะปิดเมื่อไหร่ ของที่ใครเขียนในเว็บเก่าหลังสลับ = ไม่ย้าย (checklist วันสลับแจ้งทีม)
-- Google Sheet sync: ต้องพร้อมในเว็บใหม่**ก่อนวันสลับ** (phase 5 มาก่อน 6) และ checklist วันสลับ: ผู้ใช้ลบ sync URL ในเว็บเก่าเองผ่านหน้าตั้งค่า กันชีตมีสองคนเขียน
+- บัญชีทีม/ledger ในเว็บเก่า: ไม่ย้าย (ข้อมูลใน live ว่าง) Apps Script/ชีตเดิมไม่เกี่ยวกับเว็บใหม่
 - backup ใหม่: สคริปต์ Node login บัญชี `is_backup` dump ทุกตารางเป็น JSON รายวัน เขียน `backup_status` ผ่าน RPC
 
 ## 10. ลำดับงาน (phase)
@@ -174,8 +183,9 @@
 2. **งานหลัก:** stories + status + backlog + งานประจำ + ปฏิทิน + ลิงก์รายวัน + ทุกเรื่อง/LC
 3. **เรื่องใหม่ + กำหนดการ** + รหัส/เลขรัน
 4. **เงิน:** ค่าใช้จ่าย, เหรียญ, รายได้ + Excel
-5. **บัญชีทีม** + sync Google Sheet (ใช้ Apps Script เดิม contract เดิม sync base เก็บใน `ledger_settings`)
-6. **ย้ายข้อมูล + backup ใหม่ + สลับเว็บ**
+5. **ย้ายข้อมูล + backup ใหม่ + สลับเว็บ**
+6. *(ว่าง — เดิมคือบัญชีทีม ตัดออก)*
+7. **รายงานย้อนหลัง** (หลังสลับ): ตอนที่ทำต่อคนต่อเดือน, เรื่องที่ดีเลย์/ข้ามบ่อย, ตอนค้างตามเวลา, ค่าเหรียญ/รายได้/กำไรตามเวลา — ข้อมูลเริ่มนับวันสลับ จาก `story_status` + `backlog_episodes` + audit log สิทธิ์: lead ทีมตัวเอง admin ทั้งหมด ส่วนตัวเลขเงินเฉพาะ lead+
 
 แต่ละ phase deploy ให้ลองได้ (ข้อมูลทดสอบ/ข้อมูลย้ายมา) โดยไม่กระทบเว็บเก่า
 
