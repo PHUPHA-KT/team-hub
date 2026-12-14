@@ -12,7 +12,7 @@ const GROUPS: { group: NavItem['group']; title: string }[] = [
 export function Sidebar({ me }: { me: Me }) {
   const items = navItems(me)
   return (
-    <nav aria-label="เมนูหลัก" className="flex w-52 shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
+    <nav aria-label="เมนูหลัก" className="sticky top-0 flex h-screen w-52 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
       <div className="px-2 text-base font-semibold text-sidebar-primary">Team Hub</div>
       {GROUPS.map(({ group, title }) => {
         const list = items.filter((i) => i.group === group)
