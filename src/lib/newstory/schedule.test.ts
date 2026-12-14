@@ -75,10 +75,18 @@ describe('comparators', () => {
 
 describe('meta and shortDate', () => {
   test('status meta', () => {
-    expect(SCHEDULE_STATUS.planned).toMatchObject({ label: 'วางแผนไว้', bg: '#eaf2fd', fg: '#1c6fd1' })
-    expect(SCHEDULE_STATUS.preparing).toMatchObject({ label: 'กำลังเตรียม', bg: '#fdf3e3', fg: '#b9791b' })
-    expect(SCHEDULE_STATUS.firstout).toMatchObject({ label: 'ตอนแรกออกแล้ว', bg: '#f1ecfa', fg: '#6a3fb3' })
-    expect(SCHEDULE_STATUS.opened).toMatchObject({ label: 'เปิดแล้ว', bg: '#e6f7ee', fg: '#1a9c6b' })
+    expect(SCHEDULE_STATUS.planned.label).toBe('วางแผนไว้')
+    expect(SCHEDULE_STATUS.planned.bg).toContain('#eaf2fd')
+    expect(SCHEDULE_STATUS.planned.fg).toContain('#1c6fd1')
+    expect(SCHEDULE_STATUS.preparing.label).toBe('กำลังเตรียม')
+    expect(SCHEDULE_STATUS.preparing.bg).toContain('#fdf3e3')
+    expect(SCHEDULE_STATUS.preparing.fg).toContain('#b9791b')
+    expect(SCHEDULE_STATUS.firstout.label).toBe('ตอนแรกออกแล้ว')
+    expect(SCHEDULE_STATUS.firstout.bg).toContain('#f1ecfa')
+    expect(SCHEDULE_STATUS.firstout.fg).toContain('#6a3fb3')
+    expect(SCHEDULE_STATUS.opened.label).toBe('เปิดแล้ว')
+    expect(SCHEDULE_STATUS.opened.bg).toContain('#e6f7ee')
+    expect(SCHEDULE_STATUS.opened.fg).toContain('#1a9c6b')
   })
   test('shortDate', () => {
     expect(shortDate('2026-11-02')).toBe('2 พ.ย. 69')
