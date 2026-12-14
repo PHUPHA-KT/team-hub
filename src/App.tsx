@@ -10,6 +10,8 @@ import { PeoplePage } from '@/features/admin/people/PeoplePage'
 import { AccountsPage } from '@/features/admin/accounts/AccountsPage'
 import { Toaster } from '@/components/ui/sonner'
 import { UndoProvider } from '@/features/work/undo'
+import { PromptProvider } from '@/features/work/components/PromptDialog'
+import { RecurringPage } from '@/features/recurring/RecurringPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
@@ -20,10 +22,12 @@ export default function App() {
       <AuthProvider>
         <HashRouter>
           <UndoProvider>
+          <PromptProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<AppShell />}>
               <Route index element={<TodayPage />} />
+              <Route path="recurring" element={<RecurringPage />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="teams" replace />} />
                 <Route path="teams" element={<TeamsPage />} />
@@ -34,6 +38,7 @@ export default function App() {
               <Route path="*" element={<ComingSoon />} />
             </Route>
           </Routes>
+          </PromptProvider>
           </UndoProvider>
         </HashRouter>
         <Toaster />

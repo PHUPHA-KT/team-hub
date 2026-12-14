@@ -59,3 +59,12 @@ export function backlogCountColor(n: number): string {
   if (n >= 3) return '#c0392b'
   return '#e0403a'
 }
+
+/** Person group-header colours, cycling by member index across all teams (Ref §2). */
+export const PERSON_COLORS: Swatch[] = [
+  { bg: '#e6f0fb', fg: '#1f5fbf' },
+  { bg: '#e6f7ee', fg: '#1a9c6b' },
+  { bg: '#f1eafd', fg: '#7b3fd4' },
+  { bg: '#fdf1e6', fg: '#e07a29' },
+]
+export const PERSON_UNASSIGNED: Swatch = { bg: '#f1f3f6', fg: '#5b6472' }

@@ -8,7 +8,7 @@ export interface Prefs {
   autoToday: boolean
 }
 
-const DEFAULTS: Prefs = { theme: 'dark', viewTeamId: null, autoToday: false }
+const DEFAULTS: Prefs = { theme: 'dark', viewTeamId: null, autoToday: true }
 
 export function usePrefs(): { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => Promise<void> } {
   const { session } = useSession()
