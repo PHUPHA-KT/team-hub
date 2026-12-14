@@ -119,3 +119,16 @@ describe('buildStories', () => {
     expect(report.counts).toMatchObject({ stories: 1, story_status: 1, backlog: 1 })
   })
 })
+
+describe('buildStories unnamed stories', () => {
+  it('falls back to the code and warns', () => {
+    const { stories, report } = run(src([story({ name: ' ', origName: '' })]))
+    expect(stories[0]!.name).toBe('18-101')
+    expect(report.warnings).toContain('เรื่อง r_ex1 ไม่มีชื่อ ใช้รหัสแทน')
+  })
+  it('skips a story with no name and no code', () => {
+    const { stories, report } = run(src([story({ name: '', origName: '', code: ' ' })]))
+    expect(stories).toEqual([])
+    expect(report.skipped).toContainEqual({ kind: 'story', legacyId: 'r_ex1', reason: 'ไม่มีชื่อและรหัส' })
+  })
+})

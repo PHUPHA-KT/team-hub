@@ -4,11 +4,39 @@
     "appdata": {
       "updated_at": "2026-12-01T00:00:00.000Z",
       "value": {
-        "teams": [{ "id": 1, "name": "ทีมตัวอย่าง", "members": ["คนเอ", "คนบี"] }],
+        "teams": [
+          { "id": 1, "name": "ทีมตัวอย่าง", "members": ["คนเอ", "คนบี", "คนซี"], "splitRotate": ["คนเอ", "คนบี", "คนซี"], "splitLast": "คนเอ" }
+        ],
         "recurring_stories": [
-          { "id": "r_ex1", "code": "18-101", "day": "จันทร์", "person": "คนเอ" },
-          { "id": "r_ex2", "code": "18-102", "day": "อังคาร", "person": "คนบี" },
-          { "id": "r_ex3", "code": "18-102", "day": "พุธ" }
+          { "id": "r_ex1", "code": "18-101", "name": "เรื่องตัวอย่างหนึ่ง", "origName": "Example One", "day": "จันทร์", "person": "คนเอ", "link": "https://example.test/1", "gdrive": "", "status": "done", "lastEp": 12 },
+          { "id": "r_ex2", "code": "18-102", "name": "เรื่องตัวอย่างสอง", "origName": "Example Two", "days": ["จันทร์", "พุธ"], "person": "คนบี", "statusByDay": { "จันทร์": "done", "พุธ": "delayed" }, "pendingEpisodes": [5, "6"], "pendingOwners": { "6": "คนซี" } },
+          { "id": "r_ex3", "code": "18-103", "name": "เรื่องตามวันที่", "origName": "", "day": "ตามวันที่", "monthDates": [3, 17], "person": "คนซี", "dateStatus": { "2026-12-03": "done", "2026-12-17": "skipped" } },
+          { "id": "r_ex4", "code": "18-104", "name": "", "origName": "", "day": "อังคาร", "person": "คนเอ" },
+          { "id": "r_ex5", "code": "18-101", "name": "เรื่องรหัสซ้ำ", "origName": "", "day": "ศุกร์", "person": "คนบี", "coinsPerEp": 5 }
+        ],
+        "schedule_entries": [
+          { "id": "s_ex1", "title": "18-201", "date": "2026-12-10", "firstDate": "2026-12-12", "person": "คนเอ", "status": "planned", "link": "", "note": "หมายเหตุตัวอย่าง", "sentToNew": true }
+        ],
+        "new_stories": [
+          { "id": "n_ex1", "code": "18-201", "team": 1, "link": "https://example.test/n1", "gdrive": "", "days": ["พฤหัสบดี"], "createdAt": "2026-11-20T03:00:00.000Z", "fromScheduleId": "s_ex1", "contrib": { "คนเอ": true, "คนบี": true }, "contribAt": { "คนเอ": "2026-11-21T03:00:00.000Z", "คนบี": "2026-11-22T03:00:00.000Z" }, "split": { "from": 1, "to": 20, "order": ["คนเอ", "คนบี"], "at": "2026-11-23T03:00:00.000Z", "by": "คนเอ" } }
+        ],
+        "new_story_history": [
+          { "id": "n_ex2", "code": "18-202", "team": 1, "link": "", "createdAt": "2026-10-01T03:00:00.000Z", "doneAt": "2026-10-15T03:00:00.000Z", "promotedCode": "18-102", "contribAt": { "คนซี": "2026-10-10T03:00:00.000Z" } }
+        ],
+        "expenses": [
+          { "id": "e_ex1", "platform": "ridi", "amount": 1200, "date": "2026-11-25", "note": "ซื้อเหรียญ", "coins": 1000, "reimbursed": false }
+        ],
+        "coin_usage": [
+          { "id": "c_ex1", "team": 1, "platform": "ridi", "coins": 60, "eps": ["5", "6"], "storyId": "r_ex2", "date": "2026-11-28", "note": "", "by": "คนบี", "at": "2026-11-28T03:00:00.000Z" }
+        ],
+        "income": [
+          { "id": "i_ex1", "team": 1, "storyId": "r_ex1", "month": "2026-11", "amount": 3500, "at": "2026-12-01T03:00:00.000Z" }
+        ],
+        "day_links": [
+          { "day": "จันทร์", "url": "https://example.test/mon", "label": "ลิงก์วันจันทร์" }
+        ],
+        "day_links_archive": [
+          { "savedAt": "2026-11-23T03:00:00.000Z", "by": "คนเอ", "links": [{ "day": "จันทร์", "url": "https://example.test/old", "label": "ลิงก์เก่า" }] }
         ]
       }
     },

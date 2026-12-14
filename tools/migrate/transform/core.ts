@@ -135,6 +135,15 @@ export function buildStories(
       report.skipped.push({ kind: 'story', legacyId: id, reason: `ไม่มีทีม ${teamId}` })
       continue
     }
+    let storyName = str(s.name)
+    if (storyName.trim() === '' && str(s.origName).trim() === '') {
+      if (str(s.code).trim() === '') {
+        report.skipped.push({ kind: 'story', legacyId: id, reason: 'ไม่มีชื่อและรหัส' })
+        continue
+      }
+      storyName = str(s.code).trim()
+      report.warnings.push(`เรื่อง ${id} ไม่มีชื่อ ใช้รหัสแทน`)
+    }
     const days = storyDays(s, id, report)
     const person = nm(s.person) || null
     const lc = isObj(s.lcCheck) ? s.lcCheck : null
@@ -150,7 +159,7 @@ export function buildStories(
       teamLegacyId: teamId,
       person,
       code: str(s.code),
-      name: str(s.name),
+      name: storyName,
       origName: str(s.origName),
       link: str(s.link),
       gdrive: str(s.gdrive),
