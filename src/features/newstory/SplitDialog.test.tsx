@@ -169,7 +169,8 @@ describe('SplitDialog', () => {
   })
 
   test('the pointer is read fresh when the dialog opens', async () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // Primed data counts as fresh forever, so only an explicit staleTime: 0 in the dialog refetches it.
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     qc.setQueryData(['teams'], [team({ splitNext: 1 })])
     teamState.teams = [team({ splitNext: 2 })]
     open(card({ id: 'c1', code: '18-30' }), vi.fn(), qc)
