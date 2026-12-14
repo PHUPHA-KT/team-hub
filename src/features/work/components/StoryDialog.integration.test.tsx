@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/features/work/api', () => api)
 
 const team = {
-  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null,
+  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, splitNext: 0,
   members: [
     { personId: 'p1', name: 'สมชาย', role: 'lead' as const },
     { personId: 'p2', name: 'สมศรี', role: 'member' as const },

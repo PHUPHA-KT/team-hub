@@ -16,6 +16,12 @@ const prefsState = { prefs: { theme: 'dark', viewTeamId: 't1' as string | null, 
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => prefsState }))
 vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1] }) }))
 
+vi.mock('./SplitDialog', () => ({
+  SplitDialog: ({ card, onClose }: { card: { code: string }; onClose: () => void }) => (
+    <div role="dialog">split {card.code}<button onClick={onClose}>ปิดแบ่ง</button></div>
+  ),
+}))
+
 const state: { cards: NewStory[] } = { cards: [] }
 const api = vi.hoisted(() => ({
   setTick: vi.fn(() => Promise.resolve(true)),
@@ -95,6 +101,15 @@ describe('NewStoriesPage', () => {
     expect(within(el).queryByRole('button', { name: 'ลบ' })).not.toBeInTheDocument()
     expect(within(el).queryByRole('button', { name: '→ งานประจำ' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '+ เพิ่มเรื่องเปิดใหม่' })).not.toBeInTheDocument()
+  })
+
+  test('the split control opens the split dialog for that card', async () => {
+    meState.data = meOf({ role: 'member', person: { id: 'p2', name: 'สมศรี' } })
+    setup()
+    await userEvent.click(within(cardEl('18-27')).getByRole('button', { name: /แบ่งตอน/ }))
+    expect(screen.getByText('split 18-27')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดแบ่ง' }))
+    expect(screen.queryByText('split 18-27')).not.toBeInTheDocument()
   })
 
   test('a lead sees edit, delete and promote', () => {

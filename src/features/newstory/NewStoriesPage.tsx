@@ -13,11 +13,10 @@ import { deleteNewStory, setTick, useNewStories } from './api'
 import { HistoryDialog } from './HistoryDialog'
 import { NewStoryCard } from './NewStoryCard'
 import { NewStoryDialog } from './NewStoryDialog'
+import { SplitDialog } from './SplitDialog'
 import type { NewStory } from './types'
 
 export interface NewStoriesPageProps {
-  /** Task 6 opens the split dialog here; the ✂ control is shown to members meanwhile. */
-  onSplit?: (card: NewStory) => void
   /** Task 7 opens the promote flow here. */
   onPromote?: (card: NewStory) => void
 }
@@ -29,10 +28,10 @@ export function NewStoriesPage(props: NewStoriesPageProps) {
   return <NewStoriesView me={me} {...props} />
 }
 
-type Dlg = { kind: 'form'; card: NewStory | null } | { kind: 'history' } | null
+type Dlg = { kind: 'form'; card: NewStory | null } | { kind: 'split'; card: NewStory } | { kind: 'history' } | null
 const byNewest = (a: NewStory, b: NewStory) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)
 
-function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageProps) {
+function NewStoriesView({ me, onPromote }: { me: Me } & NewStoriesPageProps) {
   const { prefs } = usePrefs()
   const { data: teams = [] } = useTeams()
   const { data: fetched = [] } = useNewStories()
@@ -113,7 +112,7 @@ function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageP
       onTick={(card, p, on) => void tick(card, p, on)}
       onEdit={(card) => setDlg({ kind: 'form', card })}
       onDelete={(card) => void remove(card)}
-      onSplit={onSplit}
+      onSplit={(card) => setDlg({ kind: 'split', card })}
       onPromote={onPromote}
     />
   )
@@ -176,6 +175,7 @@ function NewStoriesView({ me, onSplit, onPromote }: { me: Me } & NewStoriesPageP
       )}
 
       {dlg?.kind === 'form' && !me.isBackup && <NewStoryDialog card={dlg.card} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'split' && !me.isBackup && <SplitDialog card={dlg.card} nameOf={nameOf} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'history' && <HistoryDialog cards={[...scoped]} teams={teams} nameOf={nameOf} onClose={() => setDlg(null)} />}
     </div>
   )

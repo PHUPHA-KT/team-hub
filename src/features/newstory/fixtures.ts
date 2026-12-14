@@ -3,7 +3,7 @@ import type { Me } from '@/features/auth/useMe'
 import type { NewStory } from './types'
 
 export const team1: Team = {
-  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null,
+  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, splitNext: 0,
   members: [
     { personId: 'p1', name: 'สมชาย', role: 'lead' },
     { personId: 'p2', name: 'สมศรี', role: 'member' },

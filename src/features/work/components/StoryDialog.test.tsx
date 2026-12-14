@@ -19,7 +19,7 @@ vi.mock('@/lib/work/time', async (orig) => ({
 }))
 
 const team = (id: string, name: string): Team => ({
-  id, name, sort: 1, splitRotate: [], splitLast: null,
+  id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0,
   members: [
     { personId: 'p1', name: 'สมชาย', role: 'lead' },
     { personId: 'p2', name: 'สมศรี', role: 'member' },

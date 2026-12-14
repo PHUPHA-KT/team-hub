@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { queryOptions, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { queryClient } from '@/lib/queryClient'
@@ -15,6 +15,8 @@ export interface Team {
   sort: number
   splitRotate: string[]
   splitLast: string | null
+  /** Rotation pointer: index into the team's rotation for the next first person (Ref §4.1). */
+  splitNext: number
   members: TeamMember[]
 }
 
@@ -24,6 +26,7 @@ interface TeamRow {
   sort: number
   split_rotate: string[]
   split_last: string | null
+  split_next: number | null
   team_members: {
     role: string
     person_id: string
@@ -31,30 +34,33 @@ interface TeamRow {
   }[]
 }
 
+export const teamsQueryOptions = queryOptions({
+  queryKey: ['teams'],
+  queryFn: async (): Promise<Team[]> => {
+    const { data, error } = await supabase
+      .from('teams')
+      .select('id, name, sort, split_rotate, split_last, split_next, deleted_at, team_members(role, person_id, people(id, name, deleted_at))')
+      .is('deleted_at', null)
+      .order('sort')
+    if (error) throw error
+    return ((data ?? []) as unknown as TeamRow[]).map((t) => ({
+      id: t.id,
+      name: t.name,
+      sort: t.sort,
+      splitRotate: t.split_rotate ?? [],
+      splitLast: t.split_last,
+      splitNext: t.split_next ?? 0,
+      members: t.team_members.flatMap((m) => {
+        const p = Array.isArray(m.people) ? m.people[0] : m.people
+        if (!p || p.deleted_at) return []
+        return [{ personId: m.person_id, name: p.name, role: (m.role === 'lead' ? 'lead' : 'member') as 'lead' | 'member' }]
+      }),
+    }))
+  },
+})
+
 export function useTeams(): UseQueryResult<Team[]> {
-  return useQuery({
-    queryKey: ['teams'],
-    queryFn: async (): Promise<Team[]> => {
-      const { data, error } = await supabase
-        .from('teams')
-        .select('id, name, sort, split_rotate, split_last, deleted_at, team_members(role, person_id, people(id, name, deleted_at))')
-        .is('deleted_at', null)
-        .order('sort')
-      if (error) throw error
-      return ((data ?? []) as unknown as TeamRow[]).map((t) => ({
-        id: t.id,
-        name: t.name,
-        sort: t.sort,
-        splitRotate: t.split_rotate ?? [],
-        splitLast: t.split_last,
-        members: t.team_members.flatMap((m) => {
-          const p = Array.isArray(m.people) ? m.people[0] : m.people
-          if (!p || p.deleted_at) return []
-          return [{ personId: m.person_id, name: p.name, role: (m.role === 'lead' ? 'lead' : 'member') as 'lead' | 'member' }]
-        }),
-      }))
-    },
-  })
+  return useQuery(teamsQueryOptions)
 }
 
 export interface TeamPatch {
