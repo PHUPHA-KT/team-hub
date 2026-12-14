@@ -8,7 +8,10 @@ import { card, meOf, team1 } from './fixtures'
 import type { NewStory } from './types'
 import { NewStoriesPage } from './NewStoriesPage'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+const workApi = vi.hoisted(() => ({ createStory: vi.fn(() => Promise.resolve('x' as string | null)), updateStory: vi.fn(), reassignStory: vi.fn() }))
+vi.mock('@/features/work/api', () => workApi)
 
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
@@ -22,19 +25,20 @@ vi.mock('./SplitDialog', () => ({
   ),
 }))
 
-const state: { cards: NewStory[] } = { cards: [] }
+const state: { cards: NewStory[]; schedule: { id: string; personId: string | null; chainId: string }[] } = { cards: [], schedule: [] }
 const api = vi.hoisted(() => ({
   setTick: vi.fn(() => Promise.resolve(true)),
   deleteNewStory: vi.fn(() => Promise.resolve(true)),
   createNewStory: vi.fn(),
   updateNewStory: vi.fn(),
   newStoryFromSchedule: vi.fn(),
-  codeConflicts: vi.fn(() => Promise.resolve([])),
+  codeConflicts: vi.fn((..._a: unknown[]) => Promise.resolve([] as unknown[])),
+  promoteNewStory: vi.fn((..._a: unknown[]) => Promise.resolve('s9' as string | null)),
 }))
 vi.mock('./api', () => ({
   ...api,
   useNewStories: () => ({ data: state.cards }),
-  useSchedule: () => ({ data: [] }),
+  useSchedule: () => ({ data: state.schedule }),
 }))
 
 const A = card({ id: 'c1', code: '18-27', createdAt: '2026-12-10T05:00:00.000Z' })
@@ -44,6 +48,7 @@ const C = card({ id: 'c3', code: '18-25', ticks: { p1: 'x', p2: 'x', p3: 'x' }, 
 beforeEach(() => {
   vi.clearAllMocks()
   state.cards = [A, B, C]
+  state.schedule = []
   meState.data = meOf({ role: 'lead' })
   prefsState.prefs.viewTeamId = 't1'
 })
@@ -170,5 +175,68 @@ describe('NewStoriesPage', () => {
     release(true)
     expect(await screen.findAllByText('ติ๊ก สมศรี "18-27"')).toHaveLength(1)
     expect(box).not.toBeDisabled()
+  })
+
+  describe('promote', () => {
+    const P = card({ id: 'c9', code: '3-18-30-ชื่อเรื่อง', fromScheduleId: 'sc1', days: ['พุธ'], link: 'https://x.test/a', ticks: { p1: 'x', p3: 'x' } })
+    beforeEach(() => {
+      state.cards = [P]
+      state.schedule = [{ id: 'sc1', personId: 'p2', chainId: 'ch-c9' }]
+    })
+
+    test('opens the story dialog prefilled from the card and the linked schedule person', async () => {
+      setup()
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      expect(screen.getByText('ย้ายเข้างานประจำ — เลือกวัน (คนทำจากกำหนดการ: สมศรี)')).toBeInTheDocument()
+      expect(screen.getByLabelText('รหัสเรื่อง (เช่น 4-9)')).toHaveValue('3-18-30')
+      expect(screen.getByLabelText('ชื่อต้นฉบับ')).toHaveValue('ชื่อเรื่อง')
+      expect(screen.getByLabelText('คนทำ')).toHaveValue('p2')
+      expect(screen.getByLabelText('พุธ')).toBeChecked()
+      expect(screen.getByLabelText('ลิงก์ต้นทาง (ไม่บังคับ)')).toHaveValue('https://x.test/a')
+    })
+
+    test('saving promotes (not createStory) and tells who is still missing', async () => {
+      setup()
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(api.codeConflicts).toHaveBeenCalledWith('3-18-30', 'ch-c9')
+      expect(api.promoteNewStory).toHaveBeenCalledWith('c9', expect.objectContaining({ teamId: 't1', personId: 'p2', code: '3-18-30', origName: 'ชื่อเรื่อง', days: ['พุธ'] }))
+      expect(workApi.createStory).not.toHaveBeenCalled()
+      expect(toast.success).toHaveBeenCalledWith('ย้ายเข้างานประจำแล้ว — การ์ดเรื่องเปิดใหม่รอ สมศรี ติ๊ก แล้วหายเอง')
+    })
+
+    test('a fully ticked card gets the complete toast', async () => {
+      state.cards = [{ ...P, ticks: { p1: 'x', p2: 'x', p3: 'x' } }]
+      setup()
+      await userEvent.click(screen.getByRole('button', { name: 'ดู' }))
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(toast.success).toHaveBeenCalledWith('ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมอยู่ในถังขยะ')
+    })
+
+    test('a code used outside the chain blocks the promote with the conflict dialog', async () => {
+      api.codeConflicts.mockResolvedValueOnce([{ kind: 'story', code: '3-18-30', teamName: 'ทีม2' }])
+      setup()
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(await screen.findByText('รหัสซ้ำ')).toBeInTheDocument()
+      expect(api.promoteNewStory).not.toHaveBeenCalled()
+    })
+
+    test('a server rejection keeps the dialog open without a success toast', async () => {
+      api.promoteNewStory.mockResolvedValueOnce(null)
+      setup()
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getByText('ย้ายเข้างานประจำ — เลือกวัน (คนทำจากกำหนดการ: สมศรี)')).toBeInTheDocument()
+    })
+
+    test('without a schedule person the title asks for day and person', async () => {
+      state.schedule = []
+      setup()
+      await userEvent.click(within(cardEl('3-18-30-ชื่อเรื่อง')).getByRole('button', { name: '→ งานประจำ' }))
+      expect(screen.getByText('ย้ายเข้างานประจำ — เลือกวันและคนทำ')).toBeInTheDocument()
+    })
   })
 })

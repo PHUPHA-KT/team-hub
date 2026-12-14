@@ -8,7 +8,8 @@ import { ConfirmProvider } from '@/features/work/components/ConfirmDialog'
 import { CalendarPage } from './CalendarPage'
 
 const toastError = vi.fn()
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }))
+const toastSuccess = vi.fn()
+vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) } }))
 
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
@@ -50,6 +51,18 @@ const base: Story = {
 const s1: Story = { ...base, id: 's1', code: '7-1', name: 'เรื่องแรก' }
 const s2: Story = { ...base, id: 's2', code: '7-2', name: 'สองวัน', days: ['อังคาร', 'ศุกร์'] }
 
+const trayState: { tray: { id: string; code: string; teamId: string; teamName: string | null; days: string[]; monthDates: number[] }[]; cards: unknown[] } = { tray: [], cards: [] }
+const nsApi = vi.hoisted(() => ({
+  promoteNewStory: vi.fn((..._a: unknown[]) => Promise.resolve('s9' as string | null)),
+  codeConflicts: vi.fn((..._a: unknown[]) => Promise.resolve([] as unknown[])),
+}))
+vi.mock('@/features/newstory/api', () => ({
+  ...nsApi,
+  useNewStoryTray: () => ({ data: trayState.tray }),
+  useNewStories: () => ({ data: trayState.cards }),
+  useSchedule: () => ({ data: [] }),
+}))
+
 const baseMe: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }
 const lead: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'lead' }] }
 const member: Me = { ...baseMe, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'member' }] }
@@ -71,6 +84,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   storyState.stories = [s1, s2]
   storyState.statuses = {}
+  trayState.tray = []
+  trayState.cards = []
 })
 
 describe('CalendarPage', () => {
@@ -138,5 +153,48 @@ describe('CalendarPage', () => {
     storyState.stories = [{ ...s1, personId: null }]
     setup(lead)
     expect(screen.getAllByText(/^❔ 7-1-เรื่องแรก/).length).toBeGreaterThan(0)
+  })
+
+  describe('new-story tray', () => {
+    const chip = { id: 'n1', code: '18-30', teamId: 't1', teamName: 'ทีม1', days: ['พุธ'], monthDates: [] as number[] }
+    const full = { id: 'n1', teamId: 't1', code: '18-30', link: '', gdrive: '', days: ['พุธ'], monthDates: [], chainId: 'ch-n1', ticks: {}, fromScheduleId: null, promotedStoryId: null }
+    beforeEach(() => {
+      trayState.tray = [chip]
+      trayState.cards = [full]
+    })
+
+    test('a lead selects a tray chip and clicks a cell: the promote dialog opens for that person and day', async () => {
+      const { user } = setup(lead)
+      await user.click(screen.getByTestId('newchip-n1'))
+      await user.click(screen.getByTestId('cell-p1-พุธ'))
+      expect(screen.getByText('ย้ายเข้างานประจำ — สมชาย · วันพุธ')).toBeInTheDocument()
+      expect(screen.getByLabelText('คนทำ')).toHaveValue('p1')
+      expect(screen.getByLabelText('พุธ')).toBeChecked()
+      expect(screen.getByLabelText('จันทร์')).not.toBeChecked()
+      await user.type(screen.getByLabelText('ชื่อแปล (ไทย)'), 'ชื่อไทย')
+      await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+      await waitFor(() =>
+        expect(nsApi.promoteNewStory).toHaveBeenCalledWith('n1', expect.objectContaining({ personId: 'p1', teamId: 't1', days: ['พุธ'], code: '18-30' })),
+      )
+      expect(reassignStory).not.toHaveBeenCalled()
+    })
+
+    test('dropping on จบแล้ว explains and opens nothing', async () => {
+      const { user } = setup(lead)
+      await user.click(screen.getByTestId('newchip-n1'))
+      await user.click(screen.getByTestId('cell-p1-จบแล้ว'))
+      expect(toastError).toHaveBeenCalledWith('วางในช่อง "จบแล้ว" ไม่ได้ — เลือกวันที่ลง')
+      expect(screen.queryByText(/^ย้ายเข้างานประจำ —/)).not.toBeInTheDocument()
+    })
+
+    test('a member does not see the tray chips', () => {
+      setup(member)
+      expect(screen.queryByTestId('newchip-n1')).not.toBeInTheDocument()
+    })
+
+    test('backup does not see the tray chips', () => {
+      setup({ ...lead, isBackup: true })
+      expect(screen.queryByTestId('newchip-n1')).not.toBeInTheDocument()
+    })
   })
 })

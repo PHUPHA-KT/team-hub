@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useMe, type Me } from '@/features/auth/useMe'
 import { useTeams } from '@/features/admin/teams/api'
+import { setTick, useNewStories } from '@/features/newstory/api'
 import { useStatuses, useStories } from '@/features/work/api'
 import { BacklogDialog } from '@/features/work/components/BacklogDialog'
 import { StoryRow } from '@/features/work/components/StoryRow'
@@ -62,6 +63,7 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
   const { data: teams = [] } = useTeams()
   const { data: stories = [] } = useStories(null)
   const { data: statuses = {} } = useStatuses()
+  const { data: newCards = [] } = useNewStories()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [backlogStoryId, setBacklogStoryId] = useState<string | null>(null)
 
@@ -81,6 +83,10 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
   const myBacklog = stories
     .map((s) => ({ s, mine: s.backlog.filter((ep) => epOwner(s, ep) === personId) }))
     .filter((g) => g.mine.length > 0)
+
+  // New-story cards of my teams that still wait for my tick (finished promoted cards are history).
+  const myTeamIds = new Set(teams.filter((t) => t.members.some((m) => m.personId === personId)).map((t) => t.id))
+  const unticked = newCards.filter((c) => c.deletedAt === null && !(c.promotedStoryId && c.doneAt) && myTeamIds.has(c.teamId) && !(personId in c.ticks))
 
   const backlogStory = backlogStoryId ? stories.find((s) => s.id === backlogStoryId) : undefined
 
@@ -120,8 +126,17 @@ function TodayView({ me, personId }: { me: Me; personId: string }) {
         )}
       </Section>
 
-      <Section title="เรื่องใหม่ที่ยังไม่ติ๊ก">
-        <p className="text-sm text-muted-foreground">มาในช่วงถัดไป</p>
+      <Section title="เรื่องใหม่ที่ยังไม่ติ๊ก" testId="new-stories">
+        {unticked.length === 0 ? (
+          <p className="text-sm text-muted-foreground">ติ๊กครบแล้ว 🎉</p>
+        ) : (
+          unticked.map((c) => (
+            <label key={c.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+              <input type="checkbox" checked={false} disabled={me.isBackup} onChange={() => void setTick(c.id, personId, true)} />
+              <span className="font-medium">{c.code}</span>
+            </label>
+          ))
+        )}
       </Section>
 
       {!me.isBackup && (

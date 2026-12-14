@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { Team } from '@/features/admin/teams/api'
+import { promoteNewStory } from '@/features/newstory/api'
+import { useCodeCheck } from '@/features/newstory/useCodeCheck'
 import { createStory, reassignStory, updateStory, type StoryInput } from '@/features/work/api'
 import type { DayName, Story } from '@/features/work/types'
 import { epLabel } from '@/lib/work/episodes'
@@ -18,7 +20,19 @@ export interface StoryDialogProps {
   /** Teams the user may write to (lead/admin). The team select shows only when there is more than one. */
   teams: Team[]
   defaultTeamId: string
+  /** Set (with `story` null) to move a new story into the recurring work: save calls promoteNewStory instead of createStory. */
+  promote?: PromoteInfo
   onClose: () => void
+}
+
+export interface PromoteInfo {
+  newStoryId: string
+  title: string
+  /** The card's chain: its own code is not a duplicate of the story it becomes. */
+  chainId: string
+  /** Names of members who have not ticked yet; decides the toast. */
+  missing: string[]
+  initial: { code: string; origName: string; teamId: string; personId: string; days: DayName[]; dates: string; link: string; gdrive: string }
 }
 
 const MONTH_DAY: DayName = 'ตามวันที่'
@@ -33,16 +47,18 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialogProps) {
-  const [code, setCode] = useState(story?.code ?? '')
+export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: StoryDialogProps) {
+  const init = promote?.initial
+  const { check, dialog, open: checking } = useCodeCheck()
+  const [code, setCode] = useState(story?.code ?? init?.code ?? '')
   const [name, setName] = useState(story?.name ?? '')
-  const [origName, setOrigName] = useState(story?.origName ?? '')
-  const [teamId, setTeamId] = useState(story?.teamId ?? defaultTeamId)
-  const [personId, setPersonId] = useState(story?.personId ?? '')
-  const [days, setDays] = useState<DayName[]>(story ? itemDays(story) : ['จันทร์'])
-  const [dates, setDates] = useState(story?.monthDates.join(', ') ?? '')
-  const [link, setLink] = useState(story?.link ?? '')
-  const [gdrive, setGdrive] = useState(story?.gdrive ?? '')
+  const [origName, setOrigName] = useState(story?.origName ?? init?.origName ?? '')
+  const [teamId, setTeamId] = useState(story?.teamId ?? init?.teamId ?? defaultTeamId)
+  const [personId, setPersonId] = useState(story?.personId ?? init?.personId ?? '')
+  const [days, setDays] = useState<DayName[]>(story ? itemDays(story) : init?.days.length ? init.days : ['จันทร์'])
+  const [dates, setDates] = useState(story?.monthDates.join(', ') ?? init?.dates ?? '')
+  const [link, setLink] = useState(story?.link ?? init?.link ?? '')
+  const [gdrive, setGdrive] = useState(story?.gdrive ?? init?.gdrive ?? '')
   const [coins, setCoins] = useState(story?.coinsPerEp ? String(story.coinsPerEp) : '')
   const [busy, setBusy] = useState(false)
   const [reassign, setReassign] = useState<null | { patch: Partial<StoryInput>; to: { personId: string | null; teamId: string; days: DayName[] } }>(null)
@@ -83,6 +99,23 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
       gdrive: gdrive.trim(),
       coinsPerEp: coinsNum > 0 ? coinsNum : null,
     }
+    if (!story && promote) {
+      const days: DayName[] = finalDays.length ? finalDays : ['ไม่ระบุวัน']
+      setBusy(true)
+      try {
+        if (fields.code && !(await check(fields.code, promote.chainId))) return
+        if ((await promoteNewStory(promote.newStoryId, { ...fields, teamId, personId: per, days, lastEp: null })) === null) return
+        toast.success(
+          promote.missing.length > 0
+            ? `ย้ายเข้างานประจำแล้ว — การ์ดเรื่องเปิดใหม่รอ ${promote.missing.join(', ')} ติ๊ก แล้วหายเอง`
+            : 'ย้ายเข้างานประจำแล้ว — เรื่องเปิดใหม่ตัวเดิมอยู่ในถังขยะ',
+        )
+        onClose()
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     if (!story) {
       return finish(async () => (await createStory({ ...fields, teamId, personId: per, days: finalDays.length ? finalDays : ['ไม่ระบุวัน'], lastEp: null })) !== null)
     }
@@ -108,11 +141,12 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
 
   return (
     <>
-      <Dialog open={!reassign} onOpenChange={(o) => !o && onClose()}>
+      {/* While the code-check dialog is up this one is hidden; its dismissals must not close the promote. */}
+      <Dialog open={!reassign && !checking} onOpenChange={(o) => !o && !checking && onClose()}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
             <DialogHeader>
-              <DialogTitle>{story ? 'แก้ไขเรื่องประจำ' : 'เพิ่มเรื่องประจำ'}</DialogTitle>
+              <DialogTitle>{story ? 'แก้ไขเรื่องประจำ' : promote?.title ?? 'เพิ่มเรื่องประจำ'}</DialogTitle>
             </DialogHeader>
             <Field id="sd-code" label="รหัสเรื่อง (เช่น 4-9)">
               <Input id="sd-code" value={code} placeholder="ไม่บังคับ" onChange={(e) => setCode(e.target.value)} />
@@ -157,6 +191,7 @@ export function StoryDialog({ story, teams, defaultTeamId, onClose }: StoryDialo
           </form>
         </DialogContent>
       </Dialog>
+      {dialog}
       {reassign && story && (
         <ReassignDialog
           storyLabel={displayName(story) || story.code}

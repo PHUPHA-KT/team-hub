@@ -3,6 +3,9 @@ import { toast } from 'sonner'
 import { useMe, type Me } from '@/features/auth/useMe'
 import { usePrefs } from '@/features/shell/usePrefs'
 import { useTeams, type Team } from '@/features/admin/teams/api'
+import { useNewStories, useNewStoryTray, useSchedule } from '@/features/newstory/api'
+import { buildPromote } from '@/features/newstory/promote'
+import type { NewStory } from '@/features/newstory/types'
 import { reassignStory, setStatus, useStatuses, useStories } from '@/features/work/api'
 import type { DayName, Story } from '@/features/work/types'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
@@ -25,6 +28,7 @@ export function CalendarPage() {
 }
 
 const UNASSIGNED = ''
+const NEW_PREFIX = 'new:'
 const nameOfStory = (s: Story) => displayName(s) || s.code
 const chipText = (s: Story) => (s.code ? `${s.code}-${displayName(s)}` : displayName(s))
 
@@ -40,11 +44,15 @@ function CalendarView({ me }: { me: Me }) {
   const viewTeamId = prefs.viewTeamId
   const { data: fetched = [] } = useStories(viewTeamId)
   const { data: statuses = {} } = useStatuses()
+  const { data: trayItems = [] } = useNewStoryTray()
+  const { data: newCards = [] } = useNewStories()
+  const { data: schedule = [] } = useSchedule()
   const confirm = useConfirm()
   const undo = useUndo()
 
   const [selected, setSelected] = useState<ChipRef | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
+  const [promoteAt, setPromoteAt] = useState<{ card: NewStory; personId: string; day: DayName } | null>(null)
   const [ask, setAsk] = useState<ReassignAsk | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -65,7 +73,7 @@ function CalendarView({ me }: { me: Me }) {
   const unassignedCard = unowned.filter((s) => s.code.startsWith('0-'))
 
   /** The team a person belongs to: the story's own team first, then one the user leads. */
-  function teamOfPerson(pid: string, story: Story): Team | undefined {
+  function teamOfPerson(pid: string, story: { teamId: string }): Team | undefined {
     const mine = teams.filter((t) => t.members.some((m) => m.personId === pid))
     return mine.find((t) => t.id === story.teamId) ?? mine.find((t) => isLeadOf(me, t.id)) ?? mine[0]
   }
@@ -78,7 +86,17 @@ function CalendarView({ me }: { me: Me }) {
     setAsk(null)
   }
 
+  // Backup and plain members never see promote chips; the server enforces the same.
+  const newTray = me.isBackup ? [] : trayItems.filter((i) => isLeadOf(me, i.teamId))
+
+  function dropNew(chip: ChipRef, personId: string, day: DayName) {
+    if (day === 'จบแล้ว') return void toast.error('วางในช่อง "จบแล้ว" ไม่ได้ — เลือกวันที่ลง')
+    const card = newCards.find((c) => c.id === chip.id.slice(NEW_PREFIX.length))
+    if (card) setPromoteAt({ card, personId, day })
+  }
+
   async function moveStory(chip: ChipRef, toPersonId: string, toDay: DayName) {
+    if (chip.id.startsWith(NEW_PREFIX)) return dropNew(chip, toPersonId, toDay)
     const story = stories.find((s) => s.id === chip.id)
     if (!story || !canMove(story)) return
     const toTeamId = teamOfPerson(toPersonId, story)?.id ?? story.teamId
@@ -165,6 +183,26 @@ function CalendarView({ me }: { me: Me }) {
     )
   }
 
+  const renderNewChip = (i: (typeof newTray)[number]) => {
+    const day = i.days[0] ?? 'ไม่ระบุวัน'
+    const id = `${NEW_PREFIX}${i.id}`
+    const isSel = selected?.id === id
+    return (
+      <div
+        key={id}
+        data-testid={`newchip-${i.id}`}
+        data-chip-id={id}
+        data-chip-day={day}
+        data-draggable="true"
+        title="ลากไปวางช่องคน × วัน"
+        className={`cursor-grab rounded-md border bg-card px-2 py-1 text-xs select-none hover:border-primary [-webkit-touch-callout:none] ${isSel ? 'ring-2 ring-primary' : ''}`}
+      >
+        {i.code || '(ไม่มีรหัส)'}
+        {i.teamName && members.length > 0 && scopeTeams.length > 1 && <span className="ml-1 text-muted-foreground">{i.teamName}</span>}
+      </div>
+    )
+  }
+
   const renderCard = (pid: string, label: string, items: Story[], dropTarget: boolean) => {
     const color = pid ? colorOf(pid) : PERSON_UNASSIGNED
     return (
@@ -212,10 +250,11 @@ function CalendarView({ me }: { me: Me }) {
         <span className="rounded-full border border-border px-2 py-0.5">เรื่อง 📅 8·18·28 ลงตามวันที่ของเดือน</span>
       </div>
 
-      {tray.length > 0 && (
+      {(tray.length > 0 || newTray.length > 0) && (
         <section className="grid gap-2 rounded-lg border border-dashed border-border p-3">
-          <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่ · ❔ ยังไม่ระบุคนทำ <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</span></p>
+          <p className="text-sm font-medium">🆕 เรื่องเปิดใหม่{tray.length > 0 && ' · ❔ ยังไม่ระบุคนทำ'} <span className="font-normal text-muted-foreground">ลากไปวางช่องคน × วัน เพื่อย้ายเข้างานประจำ · ดับเบิลคลิกเพื่อแก้</span></p>
           <div className="flex flex-wrap gap-1">
+            {newTray.map(renderNewChip)}
             {tray.map((s) => renderChip(s, itemDays(s)[0]!, '❔ '))}
           </div>
         </section>
@@ -229,6 +268,10 @@ function CalendarView({ me }: { me: Me }) {
       {editStory && !me.isBackup && (
         <StoryDialog story={editStory} teams={leadable} defaultTeamId={editStory.teamId} onClose={() => setEditId(null)} />
       )}
+      {promoteAt && !me.isBackup && (() => {
+        const b = buildPromote(promoteAt.card, teams, me, schedule, { personId: promoteAt.personId, day: promoteAt.day, dayLabel: dayLabel(promoteAt.day) })
+        return <StoryDialog story={null} teams={b.teams} defaultTeamId={b.defaultTeamId} promote={b.promote} onClose={() => setPromoteAt(null)} />
+      })()}
       {ask && (
         <ReassignDialog
           storyLabel={nameOfStory(ask.story)}

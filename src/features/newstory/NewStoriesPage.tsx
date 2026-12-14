@@ -9,32 +9,30 @@ import { useUndo } from '@/features/work/undo'
 import { isLeadOf } from '@/lib/permissions'
 import { group, progress } from '@/lib/newstory/progress'
 import { cn } from '@/lib/utils'
-import { deleteNewStory, setTick, useNewStories } from './api'
+import { StoryDialog } from '@/features/work/components/StoryDialog'
+import { deleteNewStory, setTick, useNewStories, useSchedule } from './api'
 import { HistoryDialog } from './HistoryDialog'
 import { NewStoryCard } from './NewStoryCard'
 import { NewStoryDialog } from './NewStoryDialog'
+import { buildPromote } from './promote'
 import { SplitDialog } from './SplitDialog'
 import type { NewStory } from './types'
 
-export interface NewStoriesPageProps {
-  /** Task 7 opens the promote flow here. */
-  onPromote?: (card: NewStory) => void
-}
-
-export function NewStoriesPage(props: NewStoriesPageProps) {
+export function NewStoriesPage() {
   const { data: me } = useMe()
   const { isLoaded } = usePrefs()
   if (!me || !isLoaded) return null
-  return <NewStoriesView me={me} {...props} />
+  return <NewStoriesView me={me} />
 }
 
-type Dlg = { kind: 'form'; card: NewStory | null } | { kind: 'split'; card: NewStory } | { kind: 'history' } | null
+type Dlg = { kind: 'promote'; card: NewStory } | { kind: 'form'; card: NewStory | null } | { kind: 'split'; card: NewStory } | { kind: 'history' } | null
 const byNewest = (a: NewStory, b: NewStory) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)
 
-function NewStoriesView({ me, onPromote }: { me: Me } & NewStoriesPageProps) {
+function NewStoriesView({ me }: { me: Me }) {
   const { prefs } = usePrefs()
   const { data: teams = [] } = useTeams()
   const { data: fetched = [] } = useNewStories()
+  const { data: schedule = [] } = useSchedule()
   const undo = useUndo()
   const confirm = useConfirm()
   const [searchInput, setSearchInput] = useState('')
@@ -113,7 +111,7 @@ function NewStoriesView({ me, onPromote }: { me: Me } & NewStoriesPageProps) {
       onEdit={(card) => setDlg({ kind: 'form', card })}
       onDelete={(card) => void remove(card)}
       onSplit={(card) => setDlg({ kind: 'split', card })}
-      onPromote={onPromote}
+      onPromote={(card) => setDlg({ kind: 'promote', card })}
     />
   )
 
@@ -126,6 +124,8 @@ function NewStoriesView({ me, onPromote }: { me: Me } & NewStoriesPageProps) {
     )
 
   const nothingPending = progressCards.length === 0 && noneCards.length === 0
+
+  const promoting = dlg?.kind === 'promote' && !me.isBackup ? buildPromote(dlg.card, teams, me, schedule) : null
 
   return (
     <div className="grid gap-4">
@@ -174,6 +174,7 @@ function NewStoriesView({ me, onPromote }: { me: Me } & NewStoriesPageProps) {
         </>
       )}
 
+      {promoting && <StoryDialog story={null} teams={promoting.teams} defaultTeamId={promoting.defaultTeamId} promote={promoting.promote} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'form' && !me.isBackup && <NewStoryDialog card={dlg.card} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'split' && !me.isBackup && <SplitDialog card={dlg.card} nameOf={nameOf} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'history' && <HistoryDialog cards={[...scoped]} teams={teams} nameOf={nameOf} onClose={() => setDlg(null)} />}

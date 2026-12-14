@@ -51,6 +51,15 @@ vi.mock('@/features/work/api', () => ({
   seasonCheck: vi.fn(),
 }))
 
+const nsState: { cards: { id: string; teamId: string; code: string; days: string[]; monthDates: number[]; ticks: Record<string, string>; deletedAt: string | null; promotedStoryId: string | null; doneAt: string | null }[] } = { cards: [] }
+const setTick = vi.fn((..._a: unknown[]) => Promise.resolve(true))
+vi.mock('@/features/newstory/api', () => ({
+  useNewStories: () => ({ data: nsState.cards }),
+  setTick: (...a: unknown[]) => setTick(...a),
+}))
+const nc = (id: string, code: string, o: Partial<(typeof nsState.cards)[number]> = {}) =>
+  ({ id, teamId: 't1', code, days: [], monthDates: [], ticks: {}, deletedAt: null, promotedStoryId: null, doneAt: null, ...o })
+
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
   link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
@@ -93,6 +102,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T14:00:00Z') })
   storyState.stories = [mine, mineTue, others, byDate, foreign]
   storyState.statuses = {}
+  nsState.cards = []
 })
 afterEach(() => vi.useRealTimers())
 
@@ -124,12 +134,31 @@ describe('TodayPage', () => {
     expect(within(section).queryByRole('button', { name: 'ทำตอน 8 เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
-  test('shows the stub section and the empty state', () => {
+  test('shows the empty states', () => {
     storyState.stories = [others]
     setup(baseMe)
     expect(screen.getByText('วันนี้ไม่มีงานของคุณ 🎉')).toBeInTheDocument()
-    expect(screen.getByText('เรื่องใหม่ที่ยังไม่ติ๊ก')).toBeInTheDocument()
-    expect(screen.getByText('มาในช่วงถัดไป')).toBeInTheDocument()
+    const section = screen.getByTestId('new-stories')
+    expect(within(section).getByText('เรื่องใหม่ที่ยังไม่ติ๊ก')).toBeInTheDocument()
+    expect(within(section).getByText('ติ๊กครบแล้ว 🎉')).toBeInTheDocument()
+  })
+
+  test('lists the new cards I have not ticked and ticking calls setTick', async () => {
+    nsState.cards = [nc('n1', '18-30'), nc('n2', '18-31', { ticks: { p1: 'x' } }), nc('n3', '18-32', { deletedAt: 'x' }), nc('n4', '18-33', { teamId: 'tX' })]
+    const user = setup(baseMe)
+    const section = screen.getByTestId('new-stories')
+    expect(within(section).getByText('18-30')).toBeInTheDocument()
+    expect(within(section).queryByText('18-31')).toBeNull()
+    expect(within(section).queryByText('18-32')).toBeNull()
+    expect(within(section).queryByText('18-33')).toBeNull()
+    await user.click(within(section).getByRole('checkbox', { name: /18-30/ }))
+    expect(setTick).toHaveBeenCalledWith('n1', 'p1', true)
+  })
+
+  test('backup sees the cards but cannot tick', () => {
+    nsState.cards = [nc('n1', '18-30')]
+    setup({ ...baseMe, isBackup: true })
+    expect(within(screen.getByTestId('new-stories')).getByRole('checkbox', { name: /18-30/ })).toBeDisabled()
   })
 
   test('an admin without a person is redirected to /recurring', () => {
