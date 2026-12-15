@@ -1,10 +1,13 @@
 import type { DayName } from '@/features/work/types'
+import type { SplitMode } from '@/lib/newstory/split'
 import type { ScheduleStatus } from '@/lib/newstory/schedule'
 
 export interface NewStorySplit {
   from: number
   to: number
   order: string[]
+  /** Missing in older and imported splits: zigzag. */
+  mode: SplitMode
   at: string
   by: string
 }

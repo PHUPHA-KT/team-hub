@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { computeSplit, rotateOrder, splitConf, splitOrderFrom, splitText, validRange } from '@/lib/newstory/split'
+import { computeSplit, formatEps, parseSplitMode, rotateOrder, splitConf, splitOrderFrom, splitText, validRange } from '@/lib/newstory/split'
 
 const m = (...ids: string[]) => ids.map((personId) => ({ personId }))
 
@@ -8,6 +8,30 @@ describe('computeSplit', () => {
     expect(computeSplit(0, 9, ['B', 'C', 'A', 'Z'])).toEqual({ B: [0, 4, 8], C: [1, 5, 9], A: [2, 6], Z: [3, 7] }))
   test('empty when to < from', () => expect(computeSplit(5, 2, ['A', 'B'])).toEqual({ A: [], B: [] }))
   test('empty order', () => expect(computeSplit(1, 3, [])).toEqual({}))
+  test('block: even split', () => expect(computeSplit(1, 6, ['A', 'B'], 'block')).toEqual({ A: [1, 2, 3], B: [4, 5, 6] }))
+  test('block: uneven gives earlier people the extra (10 / 3 -> 4,3,3)', () =>
+    expect(computeSplit(1, 10, ['A', 'B', 'C'], 'block')).toEqual({ A: [1, 2, 3, 4], B: [5, 6, 7], C: [8, 9, 10] }))
+  test('block: fixed last person gets the last block', () =>
+    expect(computeSplit(0, 4, ['B', 'A', 'Z'], 'block')).toEqual({ B: [0, 1], A: [2, 3], Z: [4] }))
+  test('block: fewer episodes than people leaves the tail empty', () =>
+    expect(computeSplit(1, 2, ['A', 'B', 'Z'], 'block')).toEqual({ A: [1], B: [2], Z: [] }))
+  test('block: to < from and empty order', () => {
+    expect(computeSplit(5, 2, ['A', 'B'], 'block')).toEqual({ A: [], B: [] })
+    expect(computeSplit(1, 3, [], 'block')).toEqual({})
+  })
+})
+
+describe('mode helpers', () => {
+  test('parseSplitMode defaults to zigzag', () => {
+    expect(parseSplitMode('block')).toBe('block')
+    for (const v of [undefined, null, '', 'zigzag', 'x', 3]) expect(parseSplitMode(v)).toBe('zigzag')
+  })
+  test('formatEps', () => {
+    expect(formatEps([], 'block')).toBe('—')
+    expect(formatEps([7], 'block')).toBe('7')
+    expect(formatEps([1, 2, 3, 4], 'block')).toBe('1–4')
+    expect(formatEps([1, 3, 5])).toBe('1, 3, 5')
+  })
 })
 
 describe('splitOrderFrom', () => {
@@ -41,6 +65,10 @@ describe('rotateOrder', () => {
 })
 
 describe('splitText', () => {
+  test('block uses compact ranges', () =>
+    expect(splitText('18-27', 1, 7, ['A', 'B'], (id) => id, 'block')).toBe(
+      '18-27 (ตอน 1–7)\nA: ตอนที่ 1–4 (4 ตอน)\nB: ตอนที่ 5–7 (3 ตอน)',
+    ))
   const nameOf = (id: string) => ({ A: 'เอ', B: 'บี' })[id] ?? id
   test('exact lines', () =>
     expect(splitText('18-27', 1, 5, ['A', 'B'], nameOf)).toBe(

@@ -96,7 +96,7 @@ describe('newstory mutations', () => {
 
   test('saveSplit calls save_split', async () => {
     expect(await saveSplit('n1', 1, 5, ['a', 'b'])).toBe(true)
-    expect(rpcCalls[0]).toEqual({ name: 'save_split', args: { p_id: 'n1', p_from: 1, p_to: 5, p_order: ['a', 'b'] } })
+    expect(rpcCalls[0]).toEqual({ name: 'save_split', args: { p_id: 'n1', p_from: 1, p_to: 5, p_order: ['a', 'b'], p_mode: 'zigzag' } })
   })
 
   test('promoteNewStory sends snake_case story columns as p_story', async () => {
@@ -272,7 +272,7 @@ describe('newstory queries', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     const [a, b] = result.current.data!
     expect(a.ticks).toEqual({ p1: '2026-12-02T00:00:00Z', p2: '2026-12-03T00:00:00Z' })
-    expect(a.split).toEqual({ from: 1, to: 6, order: ['p1', 'p2'], at: '2026-12-01', by: 'u' })
+    expect(a.split).toEqual({ from: 1, to: 6, order: ['p1', 'p2'], mode: 'zigzag', at: '2026-12-01', by: 'u' })
     expect(a.promotedStoryId).toBe('s1')
     expect(a.promotedCode).toBe('S-1')
     expect(a.monthDates).toEqual([])

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { teamsQueryOptions, type Team } from '@/features/admin/teams/api'
-import { computeSplit, rotateOrder, splitConf, splitOrderFrom, splitText, validRange } from '@/lib/newstory/split'
+import { computeSplit, formatEps, parseSplitMode, rotateOrder, splitConf, splitOrderFrom, splitText, validRange, type SplitMode } from '@/lib/newstory/split'
 import { saveSplit } from './api'
 import type { NewStory } from './types'
 
@@ -22,6 +22,21 @@ interface Draft {
   from: string
   to: string
   order: string[]
+  mode: SplitMode
+}
+
+const modeKey = (teamId: string) => `teamhub.split.mode.${teamId}`
+const HINT: Record<SplitMode, string> = {
+  zigzag: 'แจกทีละตอนวนกันไป เช่น A: 1,3,5 · B: 2,4,6',
+  block: 'แบ่งเป็นช่วงต่อกัน เช่น A: 1–3 · B: 4–6',
+}
+
+function lastMode(teamId: string): SplitMode {
+  try {
+    return parseSplitMode(localStorage.getItem(modeKey(teamId)))
+  } catch {
+    return 'zigzag'
+  }
 }
 
 const BAD_RANGE = 'ใส่ตอนแรกและถึงตอนให้ถูก (ถึงตอน ≥ ตอนแรก)'
@@ -64,12 +79,12 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
       const conf = splitConf(team)
       if (split) {
         // Saved order as is: people who left stay in it (Ref §4.2, §4.7).
-        setDraft({ team, last: conf.last, from: String(split.from), to: String(split.to), order: [...split.order] })
+        setDraft({ team, last: conf.last, from: String(split.from), to: String(split.to), order: [...split.order], mode: split.mode })
       } else if (conf.rotate.length === 0 && !conf.last) {
         toast.error(`${team.name} ยังไม่มีสมาชิก — เพิ่มที่ ⚙️ จัดการทีม`)
         closeRef.current()
       } else {
-        setDraft({ team, last: conf.last, from: '1', to: '', order: splitOrderFrom(team.splitNext, conf.rotate, conf.last) })
+        setDraft({ team, last: conf.last, from: '1', to: '', order: splitOrderFrom(team.splitNext, conf.rotate, conf.last), mode: lastMode(team.id) })
       }
     })()
     return () => {
@@ -78,14 +93,14 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
   }, [qc, card.id])
 
   if (!draft) return null
-  const { team, last, order } = draft
+  const { team, last, order, mode } = draft
   const current = new Map(team.members.map((m) => [m.personId, m.name]))
   const label = (id: string) => current.get(id) ?? `${nameOf(id) || 'อดีตสมาชิก'} (ออกจากทีม)`
 
   const from = Number.parseInt(draft.from, 10)
   const to = Number.parseInt(draft.to, 10)
   const ok = validRange(from, to)
-  const eps = ok ? computeSplit(from, to, order) : null
+  const eps = ok ? computeSplit(from, to, order, mode) : null
   const patch = (p: Partial<Draft>) => setDraft({ ...draft, ...p })
 
   function move(i: number, j: number) {
@@ -99,7 +114,12 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
     if (!ok) return void toast.error(BAD_RANGE)
     setSaving(true)
     try {
-      if (await saveSplit(card.id, from, to, order)) {
+      if (await saveSplit(card.id, from, to, order, mode)) {
+        try {
+          localStorage.setItem(modeKey(team.id), mode)
+        } catch {
+          /* private mode: the choice just isn't remembered */
+        }
         toast.success('บันทึกการแบ่งตอนแล้ว')
         onClose()
       }
@@ -111,7 +131,7 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
   async function copy() {
     if (!ok) return void toast.error('ใส่ช่วงตอนให้ครบก่อน')
     try {
-      await navigator.clipboard.writeText(splitText(card.code, from, to, order, label))
+      await navigator.clipboard.writeText(splitText(card.code, from, to, order, label, mode))
     } catch {
       return void toast.error('คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต)')
     }
@@ -141,6 +161,23 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
             <label htmlFor="split-to" className="text-sm font-medium">ถึงตอน</label>
             <Input id="split-to" type="number" min={0} value={draft.to} placeholder="เช่น 21" autoFocus={!card.split} onChange={(e) => patch({ to: e.target.value })} />
           </div>
+        </div>
+
+        <div className="grid gap-1">
+          <div role="group" aria-label="รูปแบบแบ่งตอน" className="inline-flex w-fit overflow-hidden rounded-md border border-border text-sm">
+            {([['zigzag', 'สลับฟันปลา'], ['block', 'เรียง']] as const).map(([m, text]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                className={`px-3 py-1 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+                onClick={() => patch({ mode: m })}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{HINT[mode]}</p>
         </div>
 
         <div className="flex items-center justify-between gap-2">
@@ -186,7 +223,7 @@ export function SplitDialog({ card, nameOf, onClose }: SplitDialogProps) {
                   <td className="cursor-grab select-none text-muted-foreground" title="ลากเพื่อสลับลำดับ">⠿</td>
                   <td>{i + 1}</td>
                   <td data-testid="split-name">{label(id)}</td>
-                  <td>{list ? (list.length ? `ตอนที่ ${list.join(', ')}` : '—') : <span className="text-muted-foreground">ใส่ช่วงตอน</span>}</td>
+                  <td>{list ? (list.length ? `ตอนที่ ${formatEps(list, mode)}` : '—') : <span className="text-muted-foreground">ใส่ช่วงตอน</span>}</td>
                   <td>{list ? `${list.length} ตอน` : ''}</td>
                   <td className="whitespace-nowrap text-right">
                     <button type="button" aria-label="ขึ้น" title="ขึ้น" disabled={i === 0} className="px-1 disabled:opacity-30" onClick={() => move(i, i - 1)}>▲</button>

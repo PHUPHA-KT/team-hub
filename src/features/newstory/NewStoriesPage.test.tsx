@@ -135,12 +135,20 @@ describe('NewStoriesPage', () => {
   })
 
   test('a departed split person is shown disabled with (ออกจากทีม)', () => {
-    state.cards = [card({ id: 'c4', code: '18-30', split: { from: 1, to: 4, order: ['p2', 'p9'], at: '', by: '' } })]
+    state.cards = [card({ id: 'c4', code: '18-30', split: { from: 1, to: 4, order: ['p2', 'p9'], mode: 'zigzag', at: '', by: '' } })]
     setup()
     const el = cardEl('18-30')
     expect(within(el).getByText(/ออกจากทีม/)).toBeInTheDocument()
     const departed = within(el).getAllByRole('checkbox').find((c) => c.closest('label')?.textContent?.includes('ออกจากทีม'))
     expect(departed).toBeDisabled()
+  })
+
+  test('a block split shows each person a compact range', () => {
+    state.cards = [card({ id: 'c4b', code: '18-34', split: { from: 1, to: 7, order: ['p1', 'p2'], mode: 'block', at: '', by: '' } })]
+    setup()
+    const el = cardEl('18-34')
+    expect(within(el).getByText('ตอน 1–4')).toBeInTheDocument()
+    expect(within(el).getByText('ตอน 5–7')).toBeInTheDocument()
   })
 
   test('promoted cards with partial ticks show the waiting badge instead of the promote button', () => {

@@ -8,7 +8,7 @@ const nameOf = (id: string) => team1.members.find((m) => m.personId === id)?.nam
 const cards = [
   card({ id: 'a', code: '18-27', promotedStoryId: 's', promotedCode: '7-18-28', doneAt: '2026-12-12T05:00:00.000Z', ticks: { p1: '2026-12-11T05:00:00.000Z' } }),
   card({ id: 'b', code: '18-20', deletedAt: '2026-12-10T05:00:00.000Z', createdAt: '2026-12-01T05:00:00.000Z' }),
-  card({ id: 'c', code: '18-21', createdAt: '2026-12-02T05:00:00.000Z', split: { from: 0, to: 5, order: ['p2', 'p1'], at: '', by: '' } }),
+  card({ id: 'c', code: '18-21', createdAt: '2026-12-02T05:00:00.000Z', split: { from: 0, to: 5, order: ['p2', 'p1'], mode: 'zigzag', at: '', by: '' } }),
 ]
 
 describe('HistoryDialog', () => {

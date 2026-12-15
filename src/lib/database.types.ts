@@ -613,7 +613,7 @@ isOneToOne: true
 { Args: { "p_ep": string }; Returns: undefined
                            },
 "save_split":
-{ Args: { "p_from": number,"p_id": string,"p_order": (string)[],"p_to": number }; Returns: undefined
+{ Args: { "p_from": number,"p_id": string,"p_mode"?: string,"p_order": (string)[],"p_to": number }; Returns: undefined
                            },
 "schedule_mark":
 { Args: { "p_id": string,"p_status": Database["public"]['Enums']["schedule_status"] }; Returns: undefined

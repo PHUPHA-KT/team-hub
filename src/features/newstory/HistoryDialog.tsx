@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { historyStatus } from '@/lib/newstory/progress'
-import { computeSplit } from '@/lib/newstory/split'
+import { computeSplit, formatEps } from '@/lib/newstory/split'
 import { fmtShortDate } from '@/lib/work/time'
 import type { NewStory } from './types'
 
@@ -54,7 +54,7 @@ export function HistoryDialog({ cards, teams, nameOf, onClose }: HistoryDialogPr
             <tbody>
               {rows.map((c) => {
                 const people = c.split ? c.split.order : (teams.find((t) => t.id === c.teamId)?.members.map((m) => m.personId) ?? [])
-                const eps = c.split ? computeSplit(c.split.from, c.split.to, c.split.order) : null
+                const eps = c.split ? computeSplit(c.split.from, c.split.to, c.split.order, c.split.mode) : null
                 return (
                   <tr key={c.id} className="border-t border-border align-top">
                     <td className="py-1.5 pr-2">
@@ -67,7 +67,7 @@ export function HistoryDialog({ cards, teams, nameOf, onClose }: HistoryDialogPr
                       {people.map((id) => (
                         <div key={id}>
                           <b>{nameOf(id) || 'อดีตสมาชิก'}</b>
-                          {eps && <span className="text-muted-foreground"> {eps[id]!.length ? `ตอน ${eps[id]!.join(', ')}` : '—'}</span>}{' '}
+                          {eps && <span className="text-muted-foreground"> {eps[id]!.length ? `ตอน ${formatEps(eps[id]!, c.split!.mode)}` : '—'}</span>}{' '}
                           {c.ticks[id] ? <span className="text-primary">✓ {date(c.ticks[id]!)}</span> : <span className="text-muted-foreground">ยังไม่เสร็จ</span>}
                         </div>
                       ))}
