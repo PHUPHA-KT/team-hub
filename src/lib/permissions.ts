@@ -38,6 +38,10 @@ export function canRestoreTeamRow(me: Me, teamId: string): boolean {
 export function canSeeHistory(me: Me): boolean {
   return me.isAdmin || me.isBackup || leadOfAny(me)
 }
+/** The reports page (รายงาน): same audience as the audit log. The money section inside still needs canSeeMoney. */
+export function canSeeReports(me: Me): boolean {
+  return me.isAdmin || me.isBackup || leadOfAny(me)
+}
 export function canSeeBackOffice(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)
 }

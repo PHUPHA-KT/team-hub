@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Me } from '@/features/auth/useMe'
-import { isLeadOf, canSeeMoney, canEditExpense, canRestoreTeamRow, canSeeBackOffice, canSeeHistory, canEditTeam, needsLink, navItems } from '@/lib/permissions'
+import { isLeadOf, canSeeMoney, canEditExpense, canRestoreTeamRow, canSeeBackOffice, canSeeHistory, canSeeReports, canEditTeam, needsLink, navItems } from '@/lib/permissions'
 
 const base = { userId: 'u', email: 'a@b.c', isBackup: false }
 const person = { id: 'p', name: 'สมชาย' }
@@ -58,6 +58,14 @@ describe('permissions', () => {
     expect(canSeeHistory(memberMe)).toBe(false)
     expect(navItems(memberMe).map((i) => i.key)).not.toContain('history')
     expect(navItems(lead1Me).find((i) => i.key === 'history')).toMatchObject({ label: '📜 ประวัติ', path: '/history', group: 'work' })
+  })
+  it('canSeeReports: admin, backup and leads, not members', () => {
+    expect(canSeeReports(adminMe)).toBe(true)
+    expect(canSeeReports({ ...memberMe, isBackup: true })).toBe(true)
+    expect(canSeeReports(lead1Me)).toBe(true)
+    expect(canSeeReports(multiMe)).toBe(true)
+    expect(canSeeReports(memberMe)).toBe(false)
+    expect(canSeeReports(unlinkedMe)).toBe(false)
   })
   it('needsLink', () => {
     expect(needsLink(unlinkedMe)).toBe(true)
