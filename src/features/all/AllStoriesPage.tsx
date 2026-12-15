@@ -38,7 +38,7 @@ export function AllStoriesPage() {
   const [trash, setTrash] = useState(false)
   const [now] = useState(() => new Date()) // day-granular LC counts; fixed per visit
 
-  const names = useMemo(() => new Map(teams.flatMap((t) => t.members.map((m) => [m.personId, m.name] as const))), [teams])
+  const names = useMemo(() => new Map(teams.flatMap((t) => [...t.members, ...t.helpers].map((m) => [m.personId, m.name] as const))), [teams])
 
   const active = stories.filter((s) => !s.dropped)
   const dueCount = active.filter((s) => lcIsDue(s.lcCheckedAt, now)).length

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMe } from '@/features/auth/useMe'
 import { canEditTeam } from '@/lib/permissions'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -138,6 +139,7 @@ export function TeamsPage() {
             <TableHead>ชื่อทีม</TableHead>
             <TableHead>สมาชิก</TableHead>
             <TableHead>หัวหน้า</TableHead>
+            <TableHead>ผู้ช่วย</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -148,6 +150,19 @@ export function TeamsPage() {
               <TableCell>{t.members.length}</TableCell>
               <TableCell>{t.members.filter((m) => m.role === 'lead').map((m) => m.name).join(', ') || '—'}</TableCell>
               <TableCell>
+                {t.helpers.length === 0 ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {t.helpers.map((h) => (
+                      <span key={h.personId} className="flex items-center gap-1 text-sm">
+                        {h.name} <Badge variant="outline">ผู้ช่วย</Badge>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </TableCell>
+              <TableCell>
                 <div className="flex justify-end gap-2">
                   {canEditTeam(me, t.id) && <Button variant="outline" size="sm" onClick={() => setEditing(t)}>แก้ไข</Button>}
                   {me.isAdmin && <Button variant="outline" size="sm" onClick={() => setDeleting(t)}>ลบ</Button>}
@@ -157,6 +172,7 @@ export function TeamsPage() {
           ))}
         </TableBody>
       </Table>
+      <p className="text-xs text-muted-foreground">ผู้ช่วย: ติ๊กงานและเคลียร์ตอนค้างของทีมนี้ได้ แต่ไม่มีชื่อเป็นคนทำในทีม</p>
       {editing && <TeamDialog team={editing === 'new' ? null : editing} isAdmin={me.isAdmin} onClose={() => setEditing(null)} />}
       {deleting && <ConfirmDelete team={deleting} onClose={() => setDeleting(null)} />}
     </div>

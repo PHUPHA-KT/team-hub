@@ -20,7 +20,7 @@ vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 
 vi.mock('@/features/admin/teams/api', () => ({
   useTeams: () => ({
-    data: [{ id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, members: [{ personId: 'p1', name: 'สมชาย', role: 'lead' }] }],
+    data: [{ id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, helpers: [], members: [{ personId: 'p1', name: 'สมชาย', role: 'lead' }] }],
   }),
 }))
 

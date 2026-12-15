@@ -51,6 +51,8 @@ function NewStoriesView({ me }: { me: Me }) {
   const viewTeamId = prefs.viewTeamId
   const seeAll = me.isAdmin || me.isBackup
   const myTeamIds = me.teams.map((t) => t.teamId)
+  // A helper sees the team's cards but is not one of the people who tick them.
+  const myWorkTeamIds = me.teams.filter((t) => t.role !== 'helper').map((t) => t.teamId)
   const scoped = fetched.filter((c) => (viewTeamId ? c.teamId === viewTeamId : seeAll || myTeamIds.includes(c.teamId)))
   const scopeTeams = teams.filter((t) => (viewTeamId ? t.id === viewTeamId : seeAll || myTeamIds.includes(t.id)))
   const nameMap = new Map(teams.flatMap((t) => t.members).map((m) => [m.personId, m.name]))
@@ -102,7 +104,7 @@ function NewStoriesView({ me }: { me: Me }) {
       card={c}
       members={membersOf(c)}
       nameOf={nameOf}
-      canTick={!me.isBackup && (me.isAdmin || myTeamIds.includes(c.teamId))}
+      canTick={!me.isBackup && (me.isAdmin || myWorkTeamIds.includes(c.teamId))}
       canLead={!me.isBackup && isLeadOf(me, c.teamId)}
       now={now}
       pendingTicks={new Set([...pending].filter((k) => k.startsWith(`${c.id}:`)).map((k) => k.slice(c.id.length + 1)))}

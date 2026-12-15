@@ -11,7 +11,20 @@ import { useTeams } from '../teams/api'
 import { addMember, createPerson, removeMember, renamePerson, setRole, softDeletePerson, usePeople, type PersonRow } from './api'
 
 const selectClass = 'h-8 rounded-md border border-input bg-background px-2 text-sm'
-const roleLabel = (r: Role) => (r === 'lead' ? 'หัวหน้า' : 'สมาชิก')
+const roleLabel = (r: Role) => (r === 'lead' ? 'หัวหน้า' : r === 'helper' ? 'ผู้ช่วย' : 'สมาชิก')
+const roleVariant = (r: Role) => (r === 'lead' ? 'default' : r === 'helper' ? 'outline' : 'secondary')
+const HELPER_HINT = 'ผู้ช่วย: ติ๊กงานและเคลียร์ตอนค้างของทีมนี้ได้ แต่ไม่มีชื่อเป็นคนทำในทีม'
+
+/** Admin picks any role; a lead may add a member or a helper (never another lead). */
+function RoleOptions({ withLead }: { withLead: boolean }) {
+  return (
+    <>
+      {withLead && <option value="lead">หัวหน้า</option>}
+      <option value="member">สมาชิก</option>
+      <option value="helper">ผู้ช่วย</option>
+    </>
+  )
+}
 
 function NameDialog({ person, onClose }: { person: PersonRow | null; onClose: () => void }) {
   const [name, setName] = useState(person?.name ?? '')
@@ -59,7 +72,7 @@ function AddToTeamDialog({ me, people, teams, onClose }: {
   async function save() {
     if (!teamId || !personId) return
     setBusy(true)
-    const ok = await addMember(teamId, personId, me.isAdmin ? role : 'member')
+    const ok = await addMember(teamId, personId, me.isAdmin || role !== 'lead' ? role : 'member')
     setBusy(false)
     if (ok) onClose()
   }
@@ -83,15 +96,13 @@ function AddToTeamDialog({ me, people, teams, onClose }: {
               {candidates.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          {me.isAdmin && (
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="add-role">บทบาท</Label>
-              <select id="add-role" className={selectClass} value={role} onChange={(e) => setRoleState(e.target.value as Role)}>
-                <option value="member">สมาชิก</option>
-                <option value="lead">หัวหน้า</option>
-              </select>
-            </div>
-          )}
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="add-role">บทบาท</Label>
+            <select id="add-role" className={selectClass} value={role} onChange={(e) => setRoleState(e.target.value as Role)}>
+              <RoleOptions withLead={me.isAdmin} />
+            </select>
+            <p className="text-xs text-muted-foreground">{HELPER_HINT}</p>
+          </div>
           {candidates.length === 0 && <p className="text-sm text-muted-foreground">ไม่มีคนที่เพิ่มได้</p>}
         </div>
         <DialogFooter>
@@ -165,9 +176,9 @@ export function PeoplePage() {
   const allTeams = teams ?? []
   const ledTeams = allTeams.filter((t) => isLeadOf(me, t.id))
   const shown = filter ? people.filter((p) => p.teams.some((t) => t.teamId === filter)) : people
-  // Server: a lead may rename people in a team they lead, or unlinked people in no team.
+  // Server: a lead may rename people in a team they lead (not someone who only helps it), or unlinked people in no team.
   const canRename = (p: PersonRow) =>
-    me.isAdmin || p.teams.some((t) => isLeadOf(me, t.teamId)) || (!p.userLinked && p.teams.length === 0)
+    me.isAdmin || p.teams.some((t) => t.role !== 'helper' && isLeadOf(me, t.teamId)) || (!p.userLinked && p.teams.length === 0)
 
   return (
     <div className="flex flex-col gap-3">
@@ -183,6 +194,7 @@ export function PeoplePage() {
         </div>
       </div>
       {me.isAdmin && <p className="text-xs text-muted-foreground">ย้ายทีมแบบพาเรื่องไปด้วยจะมาในช่วงถัดไป</p>}
+      {me.isAdmin && <p className="text-xs text-muted-foreground">{HELPER_HINT}</p>}
       <Table>
         <TableHeader>
           <TableRow>
@@ -217,13 +229,12 @@ export function PeoplePage() {
                           value={t.role}
                           onChange={(e) => void setRole(t.teamId, p.id, e.target.value as Role)}
                         >
-                          <option value="member">สมาชิก</option>
-                          <option value="lead">หัวหน้า</option>
+                          <RoleOptions withLead />
                         </select>
                       ) : (
-                        <Badge variant={t.role === 'lead' ? 'default' : 'secondary'}>{roleLabel(t.role)}</Badge>
+                        <Badge variant={roleVariant(t.role)}>{roleLabel(t.role)}</Badge>
                       )}
-                      {(me.isAdmin || (isLeadOf(me, t.teamId) && (t.role === 'member' || p.id === me.person?.id))) && (
+                      {(me.isAdmin || (isLeadOf(me, t.teamId) && (t.role !== 'lead' || p.id === me.person?.id))) && (
                         <Button
                           variant="ghost"
                           size="sm"

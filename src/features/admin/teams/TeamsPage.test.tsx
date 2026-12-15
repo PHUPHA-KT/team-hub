@@ -19,6 +19,7 @@ const teamRows = [
     team_members: [
       { role: 'lead', person_id: 'p1', people: { id: 'p1', name: 'สมชาย', deleted_at: null } },
       { role: 'member', person_id: 'p3', people: { id: 'p3', name: 'สมศรี', deleted_at: null } },
+      { role: 'helper', person_id: 'p7', people: { id: 'p7', name: 'ผู้ช่วยเอ', deleted_at: null } },
     ],
   },
   {
@@ -58,6 +59,19 @@ beforeEach(() => {
 })
 
 describe('TeamsPage', () => {
+  test('helpers are listed with a ผู้ช่วย badge and are not counted or ordered as members', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('ทีม2')
+    const row = screen.getByText('ทีม1').closest('tr') as HTMLElement
+    expect(row.textContent).toContain('ผู้ช่วยเอ')
+    expect(row.querySelectorAll('td')[1].textContent).toBe('2')
+    expect(screen.getAllByText('ผู้ช่วย').length).toBeGreaterThan(0)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'แก้ไข' }))
+    const last = await screen.findByLabelText('คนสุดท้ายคงที่')
+    expect(last.textContent).not.toContain('ผู้ช่วยเอ')
+  })
+
   test('lead sees edit only for own team and no add button', async () => {
     meState.data = lead1
     renderPage()

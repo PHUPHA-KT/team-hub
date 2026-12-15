@@ -22,6 +22,12 @@ const peopleRows = [
   { id: 'p2', name: 'สมหญิง', user_id: 'u2', deleted_at: null, team_members: [{ role: 'lead', team_id: 't2', teams: { name: 'ทีม2', deleted_at: null } }] },
   { id: 'p5', name: 'หัวหน้าร่วม', user_id: 'u5', deleted_at: null, team_members: [{ role: 'lead', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } }] },
   { id: 'p9', name: 'คนว่าง', user_id: null, deleted_at: null, team_members: [] },
+  {
+    id: 'p7', name: 'ผู้ช่วยเอ', user_id: 'u7', deleted_at: null, team_members: [
+      { role: 'member', team_id: 't2', teams: { name: 'ทีม2', deleted_at: null } },
+      { role: 'helper', team_id: 't1', teams: { name: 'ทีม1', deleted_at: null } },
+    ],
+  },
 ]
 const teamRows = [
   { id: 't1', name: 'ทีม1', sort: 1, split_rotate: [], split_last: null, deleted_at: null, team_members: [] },
@@ -37,15 +43,15 @@ vi.mock('@/lib/supabase', () => ({
         inserts.push({ table, payload })
         return Promise.resolve(writeResult)
       },
-      update: (payload: Record<string, unknown>) => ({
-        eq: () => {
-          updates.push(payload)
-          return {
-            then: (a: (v: unknown) => unknown, b?: (e: unknown) => unknown) => Promise.resolve(writeResult).then(a, b),
-            select: () => Promise.resolve({ error: writeResult.error, data: writeResult.error ? null : selectData.rows }),
-          }
-        },
-      }),
+      update: (payload: Record<string, unknown>) => {
+        updates.push(payload)
+        const filtered = {
+          eq: () => filtered,
+          then: (a: (v: unknown) => unknown, b?: (e: unknown) => unknown) => Promise.resolve(writeResult).then(a, b),
+          select: () => Promise.resolve({ error: writeResult.error, data: writeResult.error ? null : selectData.rows }),
+        }
+        return filtered
+      },
       delete: () => ({
         eq: (_c: string, team: string) => ({
           eq: (_d: string, person: string) => {
@@ -131,7 +137,7 @@ describe('PeoplePage', () => {
     meState.data = admin
     renderPage()
     await screen.findByText('คนว่าง')
-    expect(screen.getAllByLabelText(/บทบาทของ/).length).toBe(4)
+    expect(screen.getAllByLabelText(/บทบาทของ/).length).toBe(6)
   })
 
   test('admin sees move note; lead sees no delete', async () => {
@@ -164,6 +170,44 @@ describe('PeoplePage', () => {
     const row = (n: string) => screen.getByText(n).closest('tr') as HTMLElement
     expect(within(row('สมศรี')).getByRole('button', { name: 'แก้ชื่อ' })).toBeTruthy()
     expect(within(row('สมหญิง')).queryByRole('button', { name: 'แก้ชื่อ' })).toBeNull()
+  })
+
+  test('admin role select offers ผู้ช่วย and changes the role', async () => {
+    meState.data = admin
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const select = screen.getByLabelText('บทบาทของ ผู้ช่วยเอ ในทีม1') as HTMLSelectElement
+    expect(select.value).toBe('helper')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['หัวหน้า', 'สมาชิก', 'ผู้ช่วย'])
+    await userEvent.setup().selectOptions(screen.getByLabelText('บทบาทของ สมศรี ในทีม1'), 'helper')
+    await waitFor(() => expect(updates).toEqual([{ role: 'helper' }]))
+    expect(screen.getAllByText('ผู้ช่วย: ติ๊กงานและเคลียร์ตอนค้างของทีมนี้ได้ แต่ไม่มีชื่อเป็นคนทำในทีม').length).toBeGreaterThan(0)
+  })
+
+  test('lead sees a ผู้ช่วย badge, may remove the helper, but not rename them', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const row = screen.getByText('ผู้ช่วยเอ').closest('tr') as HTMLElement
+    expect(within(row).getByText('ผู้ช่วย')).toBeTruthy()
+    expect(within(row).getByRole('button', { name: 'เอา ผู้ช่วยเอ ออกจากทีม1' })).toBeTruthy()
+    expect(within(row).queryByRole('button', { name: 'เอา ผู้ช่วยเอ ออกจากทีม2' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: 'แก้ชื่อ' })).toBeNull()
+  })
+
+  test('lead adds someone as ผู้ช่วย; หัวหน้า is not offered', async () => {
+    meState.data = lead1
+    renderPage()
+    await screen.findByText('คนว่าง')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'เพิ่มเข้าทีม' }))
+    const role = await screen.findByLabelText('บทบาท')
+    expect(within(role).getAllByRole('option').map((o) => o.textContent)).toEqual(['สมาชิก', 'ผู้ช่วย'])
+    expect(screen.getByText('ผู้ช่วย: ติ๊กงานและเคลียร์ตอนค้างของทีมนี้ได้ แต่ไม่มีชื่อเป็นคนทำในทีม')).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText('คน'), 'p9')
+    await user.selectOptions(role, 'helper')
+    await user.click(screen.getByRole('button', { name: 'เพิ่ม' }))
+    await waitFor(() => expect(inserts).toEqual([{ table: 'team_members', payload: { team_id: 't1', person_id: 'p9', role: 'helper' } }]))
   })
 
   test('admin soft-delete sends deleted_at', async () => {

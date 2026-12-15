@@ -17,7 +17,7 @@ vi.mock('sonner', () => ({ toast }))
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 
-const team = (id: string, name: string): Team => ({ id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0, members: [] })
+const team = (id: string, name: string): Team => ({ id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0, members: [], helpers: [] })
 vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team('t1', 'ทีม1'), team('t2', 'ทีม2')] }) }))
 
 const state: { deleted: Story[]; stories: Story[]; income: Income[]; usage: CoinUse[]; expenses: Expense[]; platforms: CoinPlatform[] } = {

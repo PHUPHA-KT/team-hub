@@ -61,7 +61,7 @@ function ScheduleView({ me }: { me: Me }) {
 
   // Team: the entry's own team, else one of the assignee's teams, both only if I lead them; otherwise the dialog falls back to the view team.
   function sendInitial(e: ScheduleEntry): Partial<NewStoryInput> {
-    const personTeams = people.find((p) => p.id === e.personId)?.teams.map((t) => t.teamId) ?? []
+    const personTeams = people.find((p) => p.id === e.personId)?.teams.filter((t) => t.role !== 'helper').map((t) => t.teamId) ?? []
     const teamId = [e.teamId, ...personTeams].find((t): t is string => t !== null && isLeadOf(me, t))
     return {
       ...(teamId ? { teamId } : {}),

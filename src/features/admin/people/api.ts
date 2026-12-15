@@ -2,7 +2,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { queryClient } from '@/lib/queryClient'
-import type { Role } from '@/features/auth/useMe'
+import { toRole, type Role } from '@/lib/roles'
 
 export interface PersonRow {
   id: string
@@ -36,7 +36,7 @@ export function usePeople(): UseQueryResult<PersonRow[]> {
         teams: p.team_members.flatMap((m) => {
           const t = Array.isArray(m.teams) ? m.teams[0] : m.teams
           if (!t || t.deleted_at) return []
-          return [{ teamId: m.team_id, teamName: t.name, role: (m.role === 'lead' ? 'lead' : 'member') as Role }]
+          return [{ teamId: m.team_id, teamName: t.name, role: toRole(m.role) }]
         }),
       }))
     },

@@ -1,8 +1,9 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useSession } from '@/features/auth/AuthProvider'
+import { toRole, type Role } from '@/lib/roles'
 
-export type Role = 'lead' | 'member'
+export type { Role }
 
 export interface Me {
   userId: string
@@ -42,7 +43,7 @@ export function useMe(): UseQueryResult<Me> {
         .flatMap((tm) => {
           const t = Array.isArray(tm.teams) ? tm.teams[0] : tm.teams
           if (!t || t.deleted_at) return []
-          return [{ teamId: tm.team_id, teamName: t.name, sort: t.sort, role: (tm.role === 'lead' ? 'lead' : 'member') as Role }]
+          return [{ teamId: tm.team_id, teamName: t.name, sort: t.sort, role: toRole(tm.role) }]
         })
         .sort((a, b) => a.sort - b.sort)
 

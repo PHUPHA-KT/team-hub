@@ -20,7 +20,7 @@ vi.mock('./api', () => api)
 
 const team = (o: Partial<Team> = {}): Team => ({
   id: 't1', name: 'ทีม1', sort: 1, splitRotate: ['A', 'B', 'C'], splitLast: 'Z', splitNext: 1,
-  members: ['A', 'B', 'C', 'Z'].map(mem), ...o,
+  members: ['A', 'B', 'C', 'Z'].map(mem), helpers: [], ...o,
 })
 const nameOf = (id: string) => (id === 'X' ? '' : `คน${id}`)
 

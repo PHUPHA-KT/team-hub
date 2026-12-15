@@ -19,7 +19,7 @@ vi.mock('@/features/money/api', () => ({ recalcStoryCoins: vi.fn(() => Promise.r
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => ({ data: { isAdmin: false, isBackup: false, teams: [] } }) }))
 
 const team = {
-  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, splitNext: 0,
+  id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, splitNext: 0, helpers: [],
   members: [
     { personId: 'p1', name: 'สมชาย', role: 'lead' as const },
     { personId: 'p2', name: 'สมศรี', role: 'member' as const },

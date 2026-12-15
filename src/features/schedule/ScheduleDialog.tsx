@@ -56,8 +56,9 @@ export function ScheduleDialog({ entry, initialCode, onClose }: ScheduleDialogPr
 
   const today = () => bkkToday(new Date())
   // People with no current team (or removed since) are still pickable, and a stored person that no longer exists stays shown.
-  const byTeam = teams.map((t) => ({ t, list: people.filter((p) => p.teams.some((x) => x.teamId === t.id)) })).filter((g) => g.list.length > 0)
-  const unteamed = people.filter((p) => p.teams.length === 0)
+  // Helpers (ผู้ช่วย) are listed under the teams they work in, not the ones they help.
+  const byTeam = teams.map((t) => ({ t, list: people.filter((p) => p.teams.some((x) => x.teamId === t.id && x.role !== 'helper')) })).filter((g) => g.list.length > 0)
+  const unteamed = people.filter((p) => !p.teams.some((x) => x.role !== 'helper'))
   const unknownPerson = personId !== '' && !people.some((p) => p.id === personId)
 
   async function save() {

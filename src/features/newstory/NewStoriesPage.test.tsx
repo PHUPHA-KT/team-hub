@@ -126,6 +126,14 @@ describe('NewStoriesPage', () => {
     expect(screen.getByRole('button', { name: '+ เพิ่มเรื่องเปิดใหม่' })).toBeInTheDocument()
   })
 
+  test('a helper sees the team cards but cannot tick or split them', () => {
+    meState.data = meOf({ role: 'helper', person: { id: 'p8', name: 'ผู้ช่วย' } })
+    setup()
+    const el = cardEl('18-27')
+    expect(within(el).queryByRole('button', { name: /แบ่งตอน/ })).not.toBeInTheDocument()
+    for (const cb of within(el).getAllByRole('checkbox')) expect(cb).toBeDisabled()
+  })
+
   test('backup sees no controls and disabled checkboxes', () => {
     meState.data = meOf({ role: null, isBackup: true, person: null })
     setup()

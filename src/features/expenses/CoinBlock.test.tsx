@@ -27,7 +27,7 @@ vi.mock('@/features/money/api', () => ({
   useExpenses: () => ({ data: state.expenses }),
   useCoinPlatforms: () => ({ data: PLATFORMS }),
 }))
-const team = (id: string, name: string): Team => ({ id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0, members: [] })
+const team = (id: string, name: string): Team => ({ id, name, sort: 1, splitRotate: [], splitLast: null, splitNext: 0, members: [], helpers: [] })
 vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team('t1', 'ทีม1'), team('t2', 'ทีม2')] }) }))
 vi.mock('@/features/work/api', () => ({
   useStories: () => ({ data: [{ id: 's1', code: 'A-12' } as Story] }),

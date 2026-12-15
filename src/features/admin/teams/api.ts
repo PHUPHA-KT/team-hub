@@ -17,7 +17,15 @@ export interface Team {
   splitLast: string | null
   /** Rotation pointer: index into the team's rotation for the next first person (Ref §4.1). */
   splitNext: number
+  /** Workers only (lead + member): owners, calendar rows, ticks, split, workload. */
   members: TeamMember[]
+  /** ผู้ช่วย: may tick this team's work but are never listed as its workers. */
+  helpers: TeamHelper[]
+}
+
+export interface TeamHelper {
+  personId: string
+  name: string
 }
 
 interface TeamRow {
@@ -43,19 +51,24 @@ export const teamsQueryOptions = queryOptions({
       .is('deleted_at', null)
       .order('sort')
     if (error) throw error
-    return ((data ?? []) as unknown as TeamRow[]).map((t) => ({
-      id: t.id,
-      name: t.name,
-      sort: t.sort,
-      splitRotate: t.split_rotate ?? [],
-      splitLast: t.split_last,
-      splitNext: t.split_next ?? 0,
-      members: t.team_members.flatMap((m) => {
+    return ((data ?? []) as unknown as TeamRow[]).map((t) => {
+      const live = t.team_members.flatMap((m) => {
         const p = Array.isArray(m.people) ? m.people[0] : m.people
-        if (!p || p.deleted_at) return []
-        return [{ personId: m.person_id, name: p.name, role: (m.role === 'lead' ? 'lead' : 'member') as 'lead' | 'member' }]
-      }),
-    }))
+        return !p || p.deleted_at ? [] : [{ personId: m.person_id, name: p.name, role: m.role }]
+      })
+      return {
+        id: t.id,
+        name: t.name,
+        sort: t.sort,
+        splitRotate: t.split_rotate ?? [],
+        splitLast: t.split_last,
+        splitNext: t.split_next ?? 0,
+        members: live
+          .filter((m) => m.role !== 'helper')
+          .map((m) => ({ personId: m.personId, name: m.name, role: (m.role === 'lead' ? 'lead' : 'member') as 'lead' | 'member' })),
+        helpers: live.filter((m) => m.role === 'helper').map((m) => ({ personId: m.personId, name: m.name })),
+      }
+    })
   },
 })
 

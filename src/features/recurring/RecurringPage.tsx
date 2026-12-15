@@ -101,7 +101,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
   const scopeTeams = teams.filter((t) => (viewTeamId ? t.id === viewTeamId : seeAll || myTeamIds.includes(t.id)))
   const scopeMembers = dedupe(scopeTeams.flatMap((t) => t.members))
   const colorIndex = new Map(dedupe(teams.flatMap((t) => t.members)).map((m, i) => [m.personId, i]))
-  const nameMap = new Map(teams.flatMap((t) => t.members).map((m) => [m.personId, m.name]))
+  const nameMap = new Map(teams.flatMap((t) => [...t.helpers, ...t.members]).map((m) => [m.personId, m.name]))
   const nameOf = (personId: string | null) => (personId ? nameMap.get(personId) ?? '' : '')
   const openBacklog = onOpenBacklog ?? ((s: Story) => setBacklogStoryId(s.id))
   const backlogStory = backlogStoryId ? fetched.find((s) => s.id === backlogStoryId) : undefined
