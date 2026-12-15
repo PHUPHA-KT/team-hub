@@ -10,7 +10,10 @@ export async function saveNodeAsPng(node: HTMLElement, filename: string): Promis
   if (!blob) throw new Error('empty image')
 
   const file = new File([blob], filename, { type: 'image/png' })
-  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+  // Share sheet only on touch devices (phones/tablets); desktop browsers that support file sharing would
+  // otherwise open the OS share dialog instead of saving the file.
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  if (touch && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })
       return
