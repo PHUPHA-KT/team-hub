@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useMe, type Me } from '@/features/auth/useMe'
 import { usePrefs } from '@/features/shell/usePrefs'
@@ -18,6 +18,8 @@ import { epLabel } from '@/lib/work/episodes'
 import { displayName, epOwner, isEffectivelyDropped, itemDays, pendingEpsByPerson, weekEpCount } from '@/lib/work/stories'
 import { DAY_ORDER, WEEKDAYS, isPaused, thaiDateLabel, workDay } from '@/lib/work/time'
 import { dayLabel, planMove } from './moveRules'
+import { ExportMenu, ExportSurface } from './CalendarExport'
+import { exportFileName, exportHeader, type ExportKind } from './exportNames'
 import { useCalendarDrag, type ChipRef } from './useCalendarDrag'
 
 export function CalendarPage() {
@@ -69,6 +71,8 @@ function CalendarView({ me }: { me: Me }) {
   const [editId, setEditId] = useState<string | null>(null)
   const [promoteAt, setPromoteAt] = useState<{ card: NewStory; personId: string; day: DayName } | null>(null)
   const [ask, setAsk] = useState<ReassignAsk | null>(null)
+  const [exporting, setExporting] = useState<ExportKind | null>(null)
+  const exportDone = useCallback(() => setExporting(null), [])
   const [storedMode, setStoredMode] = useState<Mode>(readMode)
   const rootRef = useRef<HTMLDivElement>(null)
   const mode: Mode = me.person ? storedMode : 'team'
@@ -175,28 +179,27 @@ function CalendarView({ me }: { me: Me }) {
 
   useCalendarDrag({ rootRef, selected, onSelect: setSelected, onDrop: (c, p, d) => void moveStory(c, p, d) })
 
-  const renderChip = (s: Story, day: DayName, prefix = '') => {
+  const renderChip = (s: Story, day: DayName, prefix = '', ex = false) => {
     const movable = canMove(s)
     const paused = isPaused(s.pauseUntil)
     const multi = itemDays(s).length > 1
     const byDate = s.monthDates.length > 0 && itemDays(s).includes('ตามวันที่')
     const pend = Object.entries(pendingEpsByPerson(s)).filter(([pid]) => pid !== s.personId)
-    const isSel = selected?.id === s.id && selected.day === day
+    const isSel = !ex && selected?.id === s.id && selected.day === day
     const done = statuses[s.id]?.[day] === 'done'
     const cue = done ? 'border-l-[3px] border-l-emerald-500' : s.backlog.length > 0 ? 'border-l-[3px] border-l-destructive' : ''
     const title = movable
       ? `ลากหรือคลิกเพื่อย้ายวัน/ย้ายคน${multi ? ' (ย้ายเฉพาะวันนี้)' : ''} · ดับเบิลคลิกเพื่อแก้ไข${paused && s.pauseUntil ? ` · พักถึง ${thaiDateLabel(s.pauseUntil)}` : ''}`
       : chipText(s)
+    // The export copy is static: no test ids / data-chip-* (the drag hook would pick them up), no handlers, no clamping.
+    const live = ex
+      ? {}
+      : { 'data-testid': `chip-${s.id}-${day}`, 'data-chip-id': s.id, 'data-chip-day': day, 'data-draggable': movable ? 'true' : undefined, title, onDoubleClick: movable ? () => setEditId(s.id) : undefined }
     return (
       <div
         key={`${s.id}:${day}`}
-        data-testid={`chip-${s.id}-${day}`}
-        data-chip-id={s.id}
-        data-chip-day={day}
-        data-draggable={movable ? 'true' : undefined}
-        title={title}
-        onDoubleClick={movable ? () => setEditId(s.id) : undefined}
-        className={`line-clamp-2 break-all rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable ? 'cursor-grab bg-card hover:border-primary' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
+        {...live}
+        className={`${ex ? '' : 'line-clamp-2'} break-all rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable && !ex ? 'cursor-grab bg-card hover:border-primary' : ex ? 'bg-card' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
       >
         <span>{prefix}{paused ? '⏸ ' : ''}{chipText(s)}</span>
         {multi && <span className="ml-1 text-muted-foreground">×{weekEpCount(s)}/สัปดาห์</span>}
@@ -244,14 +247,16 @@ function CalendarView({ me }: { me: Me }) {
   }
   const todayTint = (d: DayName) => (d === today ? 'bg-primary/5' : '')
 
-  const renderTeamGrid = () => (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
-      <div className="grid text-sm" style={cols} data-testid="team-grid">
-        <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">คน</div>
+  const renderTeamGrid = (ex = false) => {
+    const stk = ex ? '' : 'sticky left-0 z-10'
+    return (
+    <div className={`${ex ? '' : 'overflow-x-auto'} rounded-lg border border-border bg-card`}>
+      <div className="grid text-sm" style={ex ? { ...cols, minWidth: undefined } : cols} data-testid={ex ? undefined : 'team-grid'}>
+        <div className={`${stk} border-b border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground`}>คน</div>
         {gridDays.map((d) => (
           <div
             key={d}
-            data-testid={`head-${d}`}
+            data-testid={ex ? undefined : `head-${d}`}
             className={`border-b border-l border-border px-2 py-2 text-center text-xs font-semibold ${d === today ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
           >
             {d === today ? `${shortDay(d)} (วันนี้)` : shortDay(d)}
@@ -264,7 +269,7 @@ function CalendarView({ me }: { me: Me }) {
           const divider = 'border-b-2 border-b-foreground/25'
           const cellBg = (day: DayName) => (day === today ? (band ? 'bg-primary/10' : 'bg-primary/5') : band ? 'bg-muted/60' : '')
           return [
-            <div key={`${pid || 'none'}:name`} className={`sticky left-0 z-10 px-3 py-2 ${divider} ${band ? 'bg-muted' : 'bg-card'}`} style={{ borderLeft: `4px solid ${color.fg}` }}>
+            <div key={`${pid || 'none'}:name`} className={`${stk} px-3 py-2 ${divider} ${band ? 'bg-muted' : 'bg-card'}`} style={{ borderLeft: `4px solid ${color.fg}` }}>
               <div className="truncate font-semibold">{label}</div>
               <div className="text-xs text-muted-foreground">{items.length} เรื่อง · {items.reduce((n, s) => n + weekEpCount(s), 0)} ตอน/สัปดาห์</div>
             </div>,
@@ -273,36 +278,37 @@ function CalendarView({ me }: { me: Me }) {
               return (
                 <div
                   key={`${pid || 'none'}:${day}`}
-                  data-testid={dropTarget ? `cell-${pid}-${day}` : undefined}
-                  data-cell-person={dropTarget ? pid : undefined}
-                  data-cell-day={dropTarget ? day : undefined}
-                  className={`grid min-h-10 content-start gap-1 border-l border-border p-1 ${divider} ${cellBg(day)} ${selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
+                  data-testid={dropTarget && !ex ? `cell-${pid}-${day}` : undefined}
+                  data-cell-person={dropTarget && !ex ? pid : undefined}
+                  data-cell-day={dropTarget && !ex ? day : undefined}
+                  className={`grid min-h-10 content-start gap-1 border-l border-border p-1 ${divider} ${cellBg(day)} ${!ex && selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
                 >
-                  {here.map((s) => renderChip(s, day))}
+                  {here.map((s) => renderChip(s, day, '', ex))}
                 </div>
               )
             }),
           ]
         })}
-        <div className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-semibold">รวม</div>
+        <div className={`${stk} bg-card px-3 py-2 text-xs font-semibold`}>รวม</div>
         {gridDays.map((day) => (
-          <div key={day} data-testid={`total-${day}`} className={`border-l border-border px-2 py-2 text-center text-xs font-semibold ${todayTint(day)}`}>
+          <div key={day} data-testid={ex ? undefined : `total-${day}`} className={`border-l border-border px-2 py-2 text-center text-xs font-semibold ${todayTint(day)}`}>
             {rows.reduce((n, r) => n + r.items.filter((s) => itemDays(s).includes(day)).length, 0)}
           </div>
         ))}
       </div>
     </div>
-  )
+    )
+  }
 
   const mine = me.person ? stories.filter((s) => s.personId === me.person!.id) : []
-  const renderMine = () => {
+  const renderMine = (ex = false) => {
     const ti = WEEKDAYS.indexOf(today)
     const order: DayName[] = [
       ...Array.from({ length: 7 }, (_, k) => WEEKDAYS[(ti + k) % 7]!),
       ...(['ตามวันที่', 'ไม่ระบุวัน'] as DayName[]).filter((d) => mine.some((s) => itemDays(s).includes(d))),
     ]
     return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-3 ${ex ? 'grid-cols-4' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
         {order.map((day, k) => {
           const here = mine.filter((s) => itemDays(s).includes(day))
           const full = dayLabel(day)
@@ -310,7 +316,7 @@ function CalendarView({ me }: { me: Me }) {
           const isToday = k === 0
           const done = here.filter((s) => statuses[s.id]?.[day] === 'done').length
           return (
-            <section key={day} data-testid={`mine-${day}`} className={`overflow-hidden rounded-lg border bg-card ${isToday ? 'border-primary' : 'border-border'}`}>
+            <section key={day} data-testid={ex ? undefined : `mine-${day}`} className={`overflow-hidden rounded-lg border bg-card ${isToday ? 'border-primary' : 'border-border'}`}>
               <header className={`flex items-center justify-between gap-2 px-3 py-1.5 text-sm font-semibold ${isToday ? 'bg-primary/10' : ''}`}>
                 <span>{title}</span>
                 <span className="text-xs font-normal text-muted-foreground">
@@ -325,12 +331,12 @@ function CalendarView({ me }: { me: Me }) {
                   return (
                     <div
                       key={s.id}
-                      data-testid={`mine-row-${s.id}-${day}`}
-                      onDoubleClick={canMove(s) ? () => setEditId(s.id) : undefined}
+                      data-testid={ex ? undefined : `mine-row-${s.id}-${day}`}
+                      onDoubleClick={!ex && canMove(s) ? () => setEditId(s.id) : undefined}
                       className="flex items-center gap-2 text-sm"
                     >
                       <span className={`size-2 shrink-0 rounded-full ${dot}`} />
-                      <span className="min-w-0 flex-1 truncate" title={`${s.code} ${nameOfStory(s)}`}>
+                      <span className={`min-w-0 flex-1 ${ex ? 'break-words' : 'truncate'}`} title={`${s.code} ${nameOfStory(s)}`}>
                         {isPaused(s.pauseUntil) && '⏸ '}{s.code} {displayName(s)}
                       </span>
                       {s.backlog.length > 0 && <span className="shrink-0 text-xs text-destructive">ค้าง {s.backlog.length}</span>}
@@ -351,21 +357,24 @@ function CalendarView({ me }: { me: Me }) {
 
   return (
     <div className="grid gap-4" ref={rootRef}>
-      {me.person && (
-        <div role="group" aria-label="มุมมองปฏิทิน" className="inline-flex w-fit rounded-lg border border-border p-0.5 text-sm">
-          {([['team', 'ทั้งทีม'], ['mine', 'ของฉัน']] as const).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => chooseMode(m)}
-              className={`rounded-md px-3 py-1 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {me.person && (
+          <div role="group" aria-label="มุมมองปฏิทิน" className="inline-flex w-fit rounded-lg border border-border p-0.5 text-sm">
+            {([['team', 'ทั้งทีม'], ['mine', 'ของฉัน']] as const).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => chooseMode(m)}
+                className={`rounded-md px-3 py-1 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <ExportMenu canMine={!!me.person} onPick={setExporting} />
+      </div>
       {mode === 'team' && <p className="text-sm text-muted-foreground">
         ลากเรื่องไปวางช่องอื่น หรือคลิกเรื่องแล้วคลิกช่องที่จะย้ายไป (Esc ยกเลิก) · ดับเบิลคลิกเพื่อแก้ไข · มือถือแตะค้างแล้วลาก (ไม่รวมเรื่องที่ดรอป)
       </p>}
@@ -386,6 +395,16 @@ function CalendarView({ me }: { me: Me }) {
 
       {mode === 'team' ? renderTeamGrid() : renderMine()}
 
+      {exporting && (
+        <ExportSurface
+          header={exportHeader({ teamName: viewTeamId ? teams.find((t) => t.id === viewTeamId)?.name : null, personName: exporting === 'mine' ? me.person?.name : null })}
+          filename={exportFileName(exporting, me.person?.name)}
+          width={exporting === 'team' ? Math.max(1100, 160 + gridDays.length * 150) : 1100}
+          onDone={exportDone}
+        >
+          {exporting === 'team' ? renderTeamGrid(true) : renderMine(true)}
+        </ExportSurface>
+      )}
       {editStory && !me.isBackup && (
         <StoryDialog story={editStory} teams={leadable} defaultTeamId={editStory.teamId} onClose={() => setEditId(null)} />
       )}

@@ -9,7 +9,11 @@ import { CalendarPage } from './CalendarPage'
 
 const toastError = vi.fn()
 const toastSuccess = vi.fn()
-vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) } }))
+const toastLoading = vi.fn()
+vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m), loading: (m: string) => toastLoading(m) } }))
+
+const saveNodeAsPng = vi.fn((..._a: unknown[]) => Promise.resolve())
+vi.mock('./exportImage', () => ({ saveNodeAsPng: (...a: unknown[]) => saveNodeAsPng(...a) }))
 
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
@@ -284,5 +288,56 @@ describe('CalendarPage', () => {
       setup({ ...lead, isBackup: true })
       expect(screen.queryByTestId('newchip-n1')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('export as image', () => {
+  test('the menu offers both choices when a person is linked', async () => {
+    const { user } = setup(lead)
+    await user.click(screen.getByRole('button', { name: /บันทึกเป็นรูป/ }))
+    expect(await screen.findByRole('menuitem', { name: 'ทั้งทีม' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'เฉพาะของฉัน' })).toBeTruthy()
+  })
+
+  test('เฉพาะของฉัน is hidden without a linked person', async () => {
+    const { user } = setup({ ...lead, person: null })
+    await user.click(screen.getByRole('button', { name: /บันทึกเป็นรูป/ }))
+    expect(await screen.findByRole('menuitem', { name: 'ทั้งทีม' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'เฉพาะของฉัน' })).not.toBeInTheDocument()
+  })
+
+  test('ทั้งทีม exports the team grid with the header text and filename', async () => {
+    const { user } = setup(lead)
+    await user.click(screen.getByRole('button', { name: /บันทึกเป็นรูป/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'ทั้งทีม' }))
+    await waitFor(() => expect(saveNodeAsPng).toHaveBeenCalledTimes(1))
+    const [node, filename] = saveNodeAsPng.mock.calls[0] as [HTMLElement, string]
+    expect(filename).toBe('ปฏิทิน-ทีม-2026-12-14.png')
+    expect(node.textContent).toContain('ปฏิทินงาน · ทุกทีม · สัปดาห์ 14/12–20/12')
+    expect(node.textContent).toContain('7-1-เรื่องแรก')
+    expect(node.textContent).toContain('รวม')
+    expect(node.querySelector('[data-chip-id]')).toBeNull()
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('บันทึกรูปแล้ว'))
+    expect(toastLoading).toHaveBeenCalledWith('กำลังสร้างรูป…')
+    await waitFor(() => expect(screen.queryByTestId('export-surface')).not.toBeInTheDocument())
+  })
+
+  test('เฉพาะของฉัน exports the planner even while the team grid is on screen', async () => {
+    const { user } = setup(lead)
+    await user.click(screen.getByRole('button', { name: /บันทึกเป็นรูป/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'เฉพาะของฉัน' }))
+    await waitFor(() => expect(saveNodeAsPng).toHaveBeenCalledTimes(1))
+    const [node, filename] = saveNodeAsPng.mock.calls[0] as [HTMLElement, string]
+    expect(filename).toBe('ปฏิทิน-สมชาย-2026-12-14.png')
+    expect(node.textContent).toContain('ปฏิทินงาน · ทุกทีม · สัปดาห์ 14/12–20/12 · สมชาย')
+    expect(node.textContent).toContain('วันนี้')
+  })
+
+  test('a failed export shows the error toast', async () => {
+    saveNodeAsPng.mockRejectedValueOnce(new Error('boom'))
+    const { user } = setup(lead)
+    await user.click(screen.getByRole('button', { name: /บันทึกเป็นรูป/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'ทั้งทีม' }))
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('สร้างรูปไม่สำเร็จ ลองใหม่อีกครั้ง'))
   })
 })
