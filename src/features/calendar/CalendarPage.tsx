@@ -243,7 +243,7 @@ function CalendarView({ me }: { me: Me }) {
   const cols = {
     gridTemplateColumns: `minmax(8rem,10rem) repeat(${gridDays.length}, minmax(0,1fr))`,
     // Columns share the page width; below this the grid scrolls sideways instead of squeezing chips.
-    minWidth: `${8 + gridDays.length * 6.5}rem`,
+    minWidth: `${8 + gridDays.length * 5.5}rem`,
   }
   const todayTint = (d: DayName) => (d === today ? 'bg-primary/5' : '')
 
