@@ -12,7 +12,10 @@
     "typecheck": "tsc -b --noEmit",
     "deploy": "bash scripts/deploy-pages.sh",
     "migrate": "tsx --tsconfig tsconfig.tools.json tools/migrate/cli.ts",
-    "backup": "tsx --tsconfig tsconfig.tools.json tools/backup/backup.ts"
+    "backup": "tsx --tsconfig tsconfig.tools.json tools/backup/backup.ts",
+    "staging": "node tools/staging/staging.mjs",
+    "staging:reset": "node tools/staging/staging.mjs reset",
+    "test:db": "node tools/staging/staging.mjs testdb"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
