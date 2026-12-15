@@ -61,7 +61,7 @@ const WORK: NavItem[] = [
   item('recurring', '📋', 'งานประจำ', '/recurring', 'work'),
   item('calendar', '🗓', 'ปฏิทิน', '/calendar', 'work'),
   item('new', '✨', 'เรื่องเปิดใหม่', '/new', 'work'),
-  item('schedule', '⏳', 'กำหนดการเปิดเรื่องใหม่', '/schedule', 'work'),
+  item('schedule', '⏳', 'กำหนดการเปิดเรื่อง', '/schedule', 'work'),
   item('all', '🔎', 'ทุกเรื่อง', '/all', 'work'),
 ]
 const HISTORY: NavItem[] = [item('history', '📜', 'ประวัติ', '/history', 'work')]
