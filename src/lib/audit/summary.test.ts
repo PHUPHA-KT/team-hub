@@ -44,3 +44,16 @@ describe('helpers', () => {
     expect(bangkokDayStartUtc('2026-12-15', 1)).toBe('2026-12-15T17:00:00.000Z')
   })
 })
+
+describe('rowSummary (insert/delete fallback)', () => {
+  test('lists meaningful fields and skips ids and metadata', () => {
+    const s = summarizeAudit(
+      { table_name: 'coin_usage', action: 'insert', row_id: 'x', diff: { id: 'e1000000-0000-0000-0000-000000000001', eps: 10, legacy_id: null, created_by: 'b0000000-0000-0000-0000-000000000002', team_id: 't1' } },
+      { t1: 'ทีม1' },
+    )
+    expect(s).toMatch(/^เพิ่ม/)
+    expect(s).toContain('ทีม1')
+    expect(s).not.toContain('e1000000')
+    expect(s).not.toContain('→')
+  })
+})

@@ -79,6 +79,17 @@ export function generic(d: Record<string, unknown>, names: Names = {}): string {
     .join(' · ')
 }
 
+const ROW_META = new Set(['id', 'legacy_id', 'created_by', 'updated_by', 'deleted_at', 'by_person', 'backlog_ep_id'])
+const isUuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v)
+
+/** Insert/delete rows carry the whole row: list its meaningful fields as `label: value`, skipping ids and metadata. */
+export function rowSummary(action: string, d: Record<string, unknown>, names: Names = {}): string {
+  const parts = Object.entries(d)
+    .filter(([k, v]) => !SKIP.has(k) && !ROW_META.has(k) && v !== null && v !== '' && (ID_FIELDS.has(k) || !isUuid(v)))
+    .map(([k, v]) => `${FIELD_LABEL[k] ?? k}: ${ID_FIELDS.has(k) ? (typeof v === 'string' ? names[v] ?? '—' : '—') : show(v)}`)
+  return [action === 'delete' ? 'ลบ' : 'เพิ่ม', ...parts].join(' · ')
+}
+
 /**
  * Handles the soft-delete flag shared by several tables, plus the remaining fields via `generic`.
  * `special` may claim a field (return a phrase) or decline (undefined) to leave it to the generic diff.
@@ -197,7 +208,8 @@ export function summarizeAudit(r: Summarizable, names: Names = {}): string {
     : r.table_name === 'income' ? summarizeIncome(r, d, names)
     : r.table_name === 'team_members' ? summarizeMember(r, d, names)
     : r.table_name === 'people' ? summarizePerson(r, d, names)
-    : generic(d, names)
+    : r.action === 'update' ? generic(d, names)
+    : rowSummary(r.action, d, names)
   return out || '—'
 }
 
