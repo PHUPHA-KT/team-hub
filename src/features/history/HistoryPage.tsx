@@ -17,7 +17,7 @@ const TYPES: { value: HistoryType; label: string; money?: boolean }[] = [
 
 function HistoryItem({ row, page }: { row: AuditRow; page: Page }) {
   const [open, setOpen] = useState(false)
-  const actor = (row.user_id && page.actors[row.user_id]) || 'ระบบ'
+  const actor = row.user_id ? (page.actors[row.user_id] ?? 'ไม่ทราบชื่อ') : 'ระบบ'
   const story = row.story_id ? page.stories[row.story_id] : undefined
   const what = [TABLE_LABEL[row.table_name] ?? row.table_name, story, summarizeAudit(row, page.names)].filter(Boolean).join(' ')
   return (
