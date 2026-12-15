@@ -257,10 +257,14 @@ function CalendarView({ me }: { me: Me }) {
             {d === today ? `${shortDay(d)} (วันนี้)` : shortDay(d)}
           </div>
         ))}
-        {rows.map(({ pid, label, items, dropTarget }) => {
+        {rows.map(({ pid, label, items, dropTarget }, i) => {
           const color = pid ? colorOf(pid) : PERSON_UNASSIGNED
+          // Alternate row shading plus a heavier divider so each person's row reads as one band.
+          const band = i % 2 === 1
+          const divider = 'border-b-2 border-b-foreground/25'
+          const cellBg = (day: DayName) => (day === today ? (band ? 'bg-primary/10' : 'bg-primary/5') : band ? 'bg-muted/60' : '')
           return [
-            <div key={`${pid || 'none'}:name`} className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2" style={{ borderLeft: `4px solid ${color.fg}` }}>
+            <div key={`${pid || 'none'}:name`} className={`sticky left-0 z-10 px-3 py-2 ${divider} ${band ? 'bg-muted' : 'bg-card'}`} style={{ borderLeft: `4px solid ${color.fg}` }}>
               <div className="truncate font-semibold">{label}</div>
               <div className="text-xs text-muted-foreground">{items.length} เรื่อง · {items.reduce((n, s) => n + weekEpCount(s), 0)} ตอน/สัปดาห์</div>
             </div>,
@@ -272,7 +276,7 @@ function CalendarView({ me }: { me: Me }) {
                   data-testid={dropTarget ? `cell-${pid}-${day}` : undefined}
                   data-cell-person={dropTarget ? pid : undefined}
                   data-cell-day={dropTarget ? day : undefined}
-                  className={`grid min-h-10 content-start gap-1 border-b border-l border-border p-1 ${todayTint(day)} ${selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
+                  className={`grid min-h-10 content-start gap-1 border-l border-border p-1 ${divider} ${cellBg(day)} ${selected && dropTarget ? 'cursor-pointer hover:bg-primary/10' : ''}`}
                 >
                   {here.map((s) => renderChip(s, day))}
                 </div>
