@@ -1,7 +1,7 @@
 import type { Me } from '@/features/auth/useMe'
 
 export type NavKey =
-  | 'today' | 'recurring' | 'calendar' | 'new' | 'schedule' | 'all'
+  | 'today' | 'recurring' | 'calendar' | 'new' | 'schedule' | 'all' | 'history'
   | 'trash' | 'expenses' | 'income' | 'reports' | 'admin'
 
 export interface NavItem {
@@ -34,6 +34,10 @@ export function canEditExpense(me: Me, e: { createdBy: string | null }): boolean
 export function canRestoreTeamRow(me: Me, teamId: string): boolean {
   return !me.isBackup && isLeadOf(me, teamId)
 }
+/** The global audit-log page: admin, backup (read-only), and any team lead (RLS narrows a lead to their own teams). */
+export function canSeeHistory(me: Me): boolean {
+  return me.isAdmin || me.isBackup || leadOfAny(me)
+}
 export function canSeeBackOffice(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)
 }
@@ -56,6 +60,7 @@ const WORK: NavItem[] = [
   item('schedule', '⏳', 'กำหนดการ', '/schedule', 'work'),
   item('all', '🔎', 'ทุกเรื่อง', '/all', 'work'),
 ]
+const HISTORY: NavItem[] = [item('history', '📜', 'ประวัติ', '/history', 'work')]
 const TRASH: NavItem[] = [item('trash', '🗑', 'ถังขยะ', '/trash', 'work')]
 const MONEY: NavItem[] = [
   item('expenses', '💸', 'ค่าใช้จ่าย', '/expenses', 'money'),
@@ -65,5 +70,5 @@ const MONEY: NavItem[] = [
 const ADMIN: NavItem[] = [item('admin', '⚙', 'หลังบ้าน', '/admin', 'admin')]
 
 export function navItems(me: Me): NavItem[] {
-  return [...WORK, ...(canSeeMoney(me) ? [...TRASH, ...MONEY] : []), ...(canSeeBackOffice(me) ? ADMIN : [])]
+  return [...WORK, ...(canSeeHistory(me) ? HISTORY : []), ...(canSeeMoney(me) ? [...TRASH, ...MONEY] : []), ...(canSeeBackOffice(me) ? ADMIN : [])]
 }

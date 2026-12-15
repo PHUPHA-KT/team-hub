@@ -25,12 +25,19 @@ import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { TrashPage } from '@/features/trash/TrashPage'
 import { IncomePage } from '@/features/income/IncomePage'
 import { useMe } from '@/features/auth/useMe'
-import { canSeeMoney } from '@/lib/permissions'
+import { HistoryPage } from '@/features/history/HistoryPage'
+import { canSeeHistory, canSeeMoney } from '@/lib/permissions'
 
 function MoneyGuard({ children }: { children: React.ReactNode }) {
   const { data: me } = useMe()
   if (!me) return null
   return canSeeMoney(me) ? <>{children}</> : <Navigate to="/" replace />
+}
+
+function HistoryGuard({ children }: { children: React.ReactNode }) {
+  const { data: me } = useMe()
+  if (!me) return null
+  return canSeeHistory(me) ? <>{children}</> : <Navigate to="/" replace />
 }
 
 const ComingSoon = () => <p className="text-muted-foreground">ยังไม่เปิดใช้ — มาในช่วงถัดไป</p>
@@ -53,6 +60,7 @@ export default function App() {
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="new" element={<NewStoriesPage />} />
               <Route path="schedule" element={<SchedulePage />} />
+              <Route path="history" element={<HistoryGuard><HistoryPage /></HistoryGuard>} />
               <Route path="expenses" element={<MoneyGuard><ExpensesPage /></MoneyGuard>} />
               <Route path="income" element={<MoneyGuard><IncomePage /></MoneyGuard>} />
               <Route path="trash" element={<MoneyGuard><TrashPage /></MoneyGuard>} />

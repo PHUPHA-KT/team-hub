@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Me } from '@/features/auth/useMe'
-import { isLeadOf, canSeeMoney, canEditExpense, canRestoreTeamRow, canSeeBackOffice, canEditTeam, needsLink, navItems } from '@/lib/permissions'
+import { isLeadOf, canSeeMoney, canEditExpense, canRestoreTeamRow, canSeeBackOffice, canSeeHistory, canEditTeam, needsLink, navItems } from '@/lib/permissions'
 
 const base = { userId: 'u', email: 'a@b.c', isBackup: false }
 const person = { id: 'p', name: 'สมชาย' }
@@ -17,9 +17,9 @@ describe('permissions', () => {
   it('member sees only the 6 work items', () => {
     expect(navItems(memberMe).map((i) => i.key)).toEqual(['today', 'recurring', 'calendar', 'new', 'schedule', 'all'])
   })
-  it('lead sees all 11 in order', () => {
+  it('lead sees all 12 in order', () => {
     expect(navItems(lead1Me).map((i) => i.key)).toEqual([
-      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'trash', 'expenses', 'income', 'reports', 'admin',
+      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'history', 'trash', 'expenses', 'income', 'reports', 'admin',
     ])
     expect(navItems(lead1Me).find((i) => i.key === 'admin')).toMatchObject({ label: '⚙ หลังบ้าน', path: '/admin', group: 'admin' })
   })
@@ -49,6 +49,15 @@ describe('permissions', () => {
     expect(canSeeMoney(memberMe)).toBe(false)
     expect(canSeeBackOffice(adminMe)).toBe(true)
     expect(canSeeBackOffice(memberMe)).toBe(false)
+  })
+  it('canSeeHistory: admin, backup and leads, not members; nav item sits after ทุกเรื่อง', () => {
+    expect(canSeeHistory(adminMe)).toBe(true)
+    expect(canSeeHistory({ ...memberMe, isBackup: true })).toBe(true)
+    expect(canSeeHistory(lead1Me)).toBe(true)
+    expect(canSeeHistory(multiMe)).toBe(true)
+    expect(canSeeHistory(memberMe)).toBe(false)
+    expect(navItems(memberMe).map((i) => i.key)).not.toContain('history')
+    expect(navItems(lead1Me).find((i) => i.key === 'history')).toMatchObject({ label: '📜 ประวัติ', path: '/history', group: 'work' })
   })
   it('needsLink', () => {
     expect(needsLink(unlinkedMe)).toBe(true)

@@ -2,7 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Story } from '@/features/work/types'
-import { StoryHistoryDialog, summarizeAudit } from './StoryHistoryDialog'
+import { summarizeAudit } from '@/lib/audit/summary'
+import { StoryHistoryDialog } from './StoryHistoryDialog'
 
 const rows = [
   { id: 2, at: '2026-12-14T13:05:00Z', user_id: 'u1', table_name: 'story_status', row_id: 's1:2026-12-14:จันทร์', action: 'insert', diff: { story_id: 's1', day: 'จันทร์', status: 'done' } },
