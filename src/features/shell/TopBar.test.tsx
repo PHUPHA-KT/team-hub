@@ -28,11 +28,11 @@ function Loc() {
   return <div data-testid="loc">{l.pathname + l.search}</div>
 }
 
-function setup() {
+function setup(who: Me = me) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/']}>
-        <TopBar me={me} />
+        <TopBar me={who} />
         <Loc />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -71,5 +71,24 @@ describe('TopBar backup chip', () => {
     setup()
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByText(/backup ล่าสุด/)).not.toBeInTheDocument()
+  })
+})
+
+describe('TopBar team picker', () => {
+  test('a person in two teams gets ทุกทีม and the helper team is labelled', () => {
+    setup({
+      ...me,
+      teams: [
+        { teamId: 't2', teamName: 'ทีม 2', role: 'lead' },
+        { teamId: 't1', teamName: 'ทีม1', role: 'helper' },
+      ],
+    } as Me)
+    const opts = [...(screen.getByLabelText('ทีม') as HTMLSelectElement).options].map((o) => o.text)
+    expect(opts).toEqual(['ทุกทีม', 'ทีม 2', 'ทีม1 (ผู้ช่วย)'])
+  })
+  test('a person in one team has no ทุกทีม option', () => {
+    setup({ ...me, teams: [{ teamId: 't1', teamName: 'ทีม1', role: 'member' }] } as Me)
+    const opts = [...(screen.getByLabelText('ทีม') as HTMLSelectElement).options].map((o) => o.text)
+    expect(opts).toEqual(['ทีม1'])
   })
 })

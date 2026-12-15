@@ -24,8 +24,10 @@ export function TopBar({ me }: { me: Me }) {
 
   const teams = me.isAdmin
     ? (allTeams ?? []).map((t) => ({ id: t.id, name: t.name }))
-    : me.teams.map((t) => ({ id: t.teamId, name: t.teamName }))
-  const showAll = me.isAdmin
+    : me.teams.map((t) => ({ id: t.teamId, name: t.role === 'helper' ? `${t.teamName} (ผู้ช่วย)` : t.teamName }))
+  // Anyone in more than one team (e.g. a member who also helps another team) sees the combined view too;
+  // without the option the select would show the first team while the pages show every team.
+  const showAll = me.isAdmin || teams.length > 1
   const light = prefs.theme === 'light'
 
   return (
