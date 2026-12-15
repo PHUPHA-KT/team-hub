@@ -6,6 +6,7 @@ import { fail, inv, NO_RIGHTS, storyColumns, type PgError, type StoryInput } fro
 import { selectAll, trashSince } from '@/lib/supabaseQuery'
 import type { DayName } from '@/features/work/types'
 import type { ScheduleStatus } from '@/lib/newstory/schedule'
+import { parseSplitMode, type SplitMode } from '@/lib/newstory/split'
 import type {
   CodeConflict, NewStory, NewStoryInput, NewStorySplit, ScheduleEntry, ScheduleInput, SerialInfo, TrayItem,
 } from './types'
@@ -28,7 +29,7 @@ const toStatus = (s: string): ScheduleStatus => (STATUSES as string[]).includes(
 
 interface NewStoryRow {
   id: string; team_id: string; code: string; link: string; gdrive: string; days: string[]; month_dates: number[]
-  split: { from: number; to: number; order: string[]; at: string; by: string } | null
+  split: { from: number; to: number; order: string[]; mode?: string | null; at: string; by: string } | null
   promoted_story_id: string | null; from_schedule_id: string | null; done_at: string | null
   created_at: string | null; deleted_at: string | null; chain_id: string
   new_story_ticks: { person_id: string; ticked_at: string | null }[] | null
@@ -41,7 +42,7 @@ const NEW_COLS =
 function mapNewStory(r: NewStoryRow): NewStory {
   const alive = r.promoted_story_id !== null && r.promoted !== null && r.promoted.deleted_at === null
   const split: NewStorySplit | null = r.split
-    ? { from: r.split.from, to: r.split.to, order: r.split.order, at: r.split.at, by: r.split.by }
+    ? { from: r.split.from, to: r.split.to, order: r.split.order, mode: parseSplitMode(r.split.mode), at: r.split.at, by: r.split.by }
     : null
   const ticks: Record<string, string> = {}
   for (const t of r.new_story_ticks ?? []) ticks[t.person_id] = t.ticked_at ?? ''
@@ -270,8 +271,8 @@ export const restoreNewStory = (id: string) => updateNew(id, { deleted_at: null 
 export const setTick = (id: string, personId: string, on: boolean) =>
   rpcDone('set_new_story_tick', { p_id: id, p_person: personId, p_on: on }, 'newStories')
 
-export const saveSplit = (id: string, from: number, to: number, order: string[]) =>
-  rpcDone('save_split', { p_id: id, p_from: from, p_to: to, p_order: order }, 'newStories', 'teams')
+export const saveSplit = (id: string, from: number, to: number, order: string[], mode: SplitMode = 'zigzag') =>
+  rpcDone('save_split', { p_id: id, p_from: from, p_to: to, p_order: order, p_mode: mode }, 'newStories', 'teams')
 
 /** Creates the story in the regular work list. Invalidates stories too (the new row) and newStories (promoted state). */
 export const promoteNewStory = (id: string, storyInput: StoryInput) =>

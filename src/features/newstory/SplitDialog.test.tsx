@@ -25,6 +25,7 @@ const team = (o: Partial<Team> = {}): Team => ({
 const nameOf = (id: string) => (id === 'X' ? '' : `คน${id}`)
 
 beforeEach(() => {
+  localStorage.clear()
   vi.clearAllMocks()
   teamState.teams = [team()]
 })
@@ -68,7 +69,7 @@ describe('SplitDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: '↻ สลับ' }))
     expect(names()).toEqual(['คนC', 'คนA', 'คนB', 'คนZ'])
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
-    expect(api.saveSplit).toHaveBeenCalledWith('c1', 0, 9, ['C', 'A', 'B', 'Z'])
+    expect(api.saveSplit).toHaveBeenCalledWith('c1', 0, 9, ['C', 'A', 'B', 'Z'], 'zigzag')
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('บันทึกการแบ่งตอนแล้ว'))
     expect(onClose).toHaveBeenCalled()
   })
@@ -179,20 +180,57 @@ describe('SplitDialog', () => {
   })
 
   test('an existing split loads its saved order as is, keeps a departed person, and saves it again', async () => {
-    const c = card({ id: 'c2', code: '18-31', split: { from: 1, to: 6, order: ['B', 'X', 'A'], at: '', by: '' } })
+    const c = card({ id: 'c2', code: '18-31', split: { from: 1, to: 6, order: ['B', 'X', 'A'], mode: 'zigzag', at: '', by: '' } })
     open(c)
     await screen.findByText('✂ แบ่งตอน — 18-31')
     expect(names()).toEqual(['คนB', 'อดีตสมาชิก (ออกจากทีม)', 'คนA'])
     expect(screen.getByLabelText('ตอนแรก')).toHaveValue(1)
     expect(screen.getByLabelText('ถึงตอน')).toHaveValue(6)
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
-    expect(api.saveSplit).toHaveBeenCalledWith('c2', 1, 6, ['B', 'X', 'A'])
+    expect(api.saveSplit).toHaveBeenCalledWith('c2', 1, 6, ['B', 'X', 'A'], 'zigzag')
   })
 
   test('a member who joined after the split gets no row', async () => {
-    const c = card({ id: 'c3', code: '18-32', split: { from: 1, to: 2, order: ['A', 'B'], at: '', by: '' } })
+    const c = card({ id: 'c3', code: '18-32', split: { from: 1, to: 2, order: ['A', 'B'], mode: 'zigzag', at: '', by: '' } })
     open(c)
     await screen.findByText('✂ แบ่งตอน — 18-32')
     expect(names()).toEqual(['คนA', 'คนB'])
+  })
+
+  test('the toggle switches the preview, the hint and the copy text, and save sends the mode', async () => {
+    const user = userEvent.setup()
+    const write = vi.spyOn(navigator.clipboard, 'writeText')
+    open()
+    await screen.findByText('✂ แบ่งตอน — 18-30')
+    expect(screen.getByText('แจกทีละตอนวนกันไป เช่น A: 1,3,5 · B: 2,4,6')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('ตอนแรก'))
+    await user.type(screen.getByLabelText('ตอนแรก'), '1')
+    await user.type(screen.getByLabelText('ถึงตอน'), '10')
+    await user.click(screen.getByRole('button', { name: 'เรียง' }))
+    expect(screen.getByText('แบ่งเป็นช่วงต่อกัน เช่น A: 1–3 · B: 4–6')).toBeInTheDocument()
+    const rows = screen.getAllByRole('row')
+    expect(within(rows[1]!).getByText('ตอนที่ 1–3')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('3 ตอน')).toBeInTheDocument()
+    expect(within(rows[3]!).getByText('ตอนที่ 7–8')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '📋 คัดลอก' }))
+    expect(write).toHaveBeenCalledWith(expect.stringContaining('คนB: ตอนที่ 1–3 (3 ตอน)'))
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.saveSplit).toHaveBeenCalledWith('c1', 1, 10, ['B', 'C', 'A', 'Z'], 'block')
+    expect(localStorage.getItem('teamhub.split.mode.t1')).toBe('block')
+  })
+
+  test('the last mode used for the team is the starting mode of the next card', async () => {
+    localStorage.setItem('teamhub.split.mode.t1', 'block')
+    open()
+    await screen.findByText('✂ แบ่งตอน — 18-30')
+    expect(screen.getByRole('button', { name: 'เรียง' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'สลับฟันปลา' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('re-splitting starts from the card saved mode, not the remembered one', async () => {
+    localStorage.setItem('teamhub.split.mode.t1', 'block')
+    open(card({ id: 'c4', code: '18-33', split: { from: 1, to: 4, order: ['A', 'B'], mode: 'zigzag', at: '', by: '' } }))
+    await screen.findByText('✂ แบ่งตอน — 18-33')
+    expect(screen.getByRole('button', { name: 'สลับฟันปลา' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

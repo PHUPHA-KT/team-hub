@@ -22,12 +22,38 @@ export function splitOrderFrom(first: number, rotate: string[], last: string): s
   return order
 }
 
-export function computeSplit(from: number, to: number, order: string[]): Record<string, number[]> {
+export type SplitMode = 'zigzag' | 'block'
+
+/** Stored mode: anything missing or unknown (older and imported splits) is zigzag. */
+export function parseSplitMode(v: unknown): SplitMode {
+  return v === 'block' ? 'block' : 'zigzag'
+}
+
+export function computeSplit(from: number, to: number, order: string[], mode: SplitMode = 'zigzag'): Record<string, number[]> {
   const out: Record<string, number[]> = {}
   for (const p of order) out[p] = []
   if (!(to >= from) || order.length === 0) return out
+  if (mode === 'block') {
+    // Contiguous ranges in order; the earlier people take the extra episodes.
+    const total = to - from + 1
+    const base = Math.floor(total / order.length)
+    const extra = total % order.length
+    let ep = from
+    order.forEach((p, i) => {
+      const n = base + (i < extra ? 1 : 0)
+      for (let k = 0; k < n; k++) out[p]!.push(ep++)
+    })
+    return out
+  }
   for (let ep = from, i = 0; ep <= to; ep++, i++) out[order[i % order.length]!]!.push(ep)
   return out
+}
+
+/** Episode numbers for display: zigzag lists them, block shows a compact range such as 1–4. */
+export function formatEps(list: number[], mode: SplitMode = 'zigzag'): string {
+  if (list.length === 0) return '—'
+  if (mode === 'block') return list.length === 1 ? String(list[0]) : `${list[0]}–${list[list.length - 1]}`
+  return list.join(', ')
 }
 
 /** Move the first non-last person to the end; the fixed last person stays last. */
@@ -48,11 +74,12 @@ export function splitText(
   to: number,
   order: string[],
   nameOf: (id: string) => string,
+  mode: SplitMode = 'zigzag',
 ): string {
-  const eps = computeSplit(from, to, order)
+  const eps = computeSplit(from, to, order, mode)
   const lines = order.map((id) => {
     const list = eps[id]!
-    return `${nameOf(id)}: ตอนที่ ${list.length ? list.join(', ') : '—'} (${list.length} ตอน)`
+    return `${nameOf(id)}: ตอนที่ ${formatEps(list, mode)} (${list.length} ตอน)`
   })
   return [`${code} (ตอน ${from}–${to})`, ...lines].join('\n')
 }

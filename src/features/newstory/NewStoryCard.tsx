@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { agoLabel, group, progress } from '@/lib/newstory/progress'
-import { computeSplit } from '@/lib/newstory/split'
+import { computeSplit, formatEps, type SplitMode } from '@/lib/newstory/split'
 import { DAY_PILL } from '@/lib/work/colors'
 import { safeUrl } from '@/lib/work/stories'
 import { cn } from '@/lib/utils'
@@ -38,7 +38,7 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
   const p = progress(ids, new Set(Object.keys(card.ticks)))
   const g = group(p)
   const departed = (card.split?.order ?? []).filter((id) => !ids.includes(id))
-  const eps = card.split ? computeSplit(card.split.from, card.split.to, card.split.order) : null
+  const eps = card.split ? computeSplit(card.split.from, card.split.to, card.split.order, card.split.mode) : null
   const promoted = card.promotedStoryId !== null
   const missing = p.missing.map((id) => nameOf(id)).join(', ')
   const ago = agoLabel(card.createdAt, now)
@@ -67,10 +67,10 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {teamTag && <span className="text-xs text-muted-foreground">{teamTag}</span>}
         {members.map((m) => (
-          <TickBox key={m.personId} label={m.name} eps={eps?.[m.personId]} on={m.personId in card.ticks} disabled={!canTick || !!pendingTicks?.has(m.personId)} onChange={(on) => onTick(card, m.personId, on)} />
+          <TickBox key={m.personId} label={m.name} eps={eps?.[m.personId]} mode={card.split?.mode} on={m.personId in card.ticks} disabled={!canTick || !!pendingTicks?.has(m.personId)} onChange={(on) => onTick(card, m.personId, on)} />
         ))}
         {departed.map((id) => (
-          <TickBox key={id} label={`${nameOf(id) || 'อดีตสมาชิก'} (ออกจากทีม)`} eps={eps?.[id]} on={id in card.ticks} disabled onChange={() => {}} />
+          <TickBox key={id} label={`${nameOf(id) || 'อดีตสมาชิก'} (ออกจากทีม)`} eps={eps?.[id]} mode={card.split?.mode} on={id in card.ticks} disabled onChange={() => {}} />
         ))}
       </div>
 
@@ -102,12 +102,12 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
   )
 }
 
-function TickBox({ label, eps, on, disabled, onChange }: { label: string; eps?: number[]; on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+function TickBox({ label, eps, mode, on, disabled, onChange }: { label: string; eps?: number[]; mode?: SplitMode; on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className={cn('inline-flex items-center gap-1.5 text-sm', disabled && 'opacity-60')}>
       <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
-      {eps && <small className="text-xs text-muted-foreground">{eps.length ? `ตอน ${eps.join(', ')}` : '—'}</small>}
+      {eps && <small className="text-xs text-muted-foreground">{eps.length ? `ตอน ${formatEps(eps, mode)}` : '—'}</small>}
     </label>
   )
 }
