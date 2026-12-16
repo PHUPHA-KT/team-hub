@@ -7,6 +7,8 @@ export interface PlatformStat {
   /** Usage since the opening balance (all-time when none is set). */
   used: number
   rate: number
+  /** Where `rate` comes from: real top-ups, the admin pack price list (no top-up with coins yet), or nowhere. */
+  rateSource: 'topups' | 'packs' | 'none'
   /** Opening balance (0 when none) + top-ups since it - used. */
   remaining: number
   opening: number | null
@@ -35,7 +37,7 @@ export function coinStats(expenses: Expense[], used: Record<string, number>, pla
   for (const p of platforms) {
     const opening = p.openingCoins ?? null
     st[p.key] = {
-      baht: 0, bought: 0, used: used[p.key] ?? 0, rate: 0, remaining: 0,
+      baht: 0, bought: 0, used: used[p.key] ?? 0, rate: 0, rateSource: 'none', remaining: 0,
       opening, openingAt: opening === null ? null : (p.openingAt ?? null), boughtSince: 0,
     }
   }
@@ -50,11 +52,24 @@ export function coinStats(expenses: Expense[], used: Record<string, number>, pla
       if (since) s.boughtSince += c
     }
   }
-  for (const s of Object.values(st)) {
-    s.rate = s.bought ? s.baht / s.bought : 0
+  for (const p of platforms) {
+    const s = st[p.key]!
+    if (s.bought) {
+      s.rate = s.baht / s.bought
+      s.rateSource = 'topups'
+    } else {
+      s.rate = packRate(p)
+      s.rateSource = s.rate ? 'packs' : 'none'
+    }
     s.remaining = (s.opening ?? 0) + s.boughtSince - s.used
   }
   return st
+}
+
+/** Mean baht per coin over the priced packs in the admin price list; 0 when none has a baht price. */
+export function packRate(p: CoinPlatform): number {
+  const rates = p.packs.filter((k) => k.baht !== null && k.baht > 0 && k.coins > 0).map((k) => k.baht! / k.coins)
+  return rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0
 }
 
 const rateOf = (stats: CoinStats, platform: string) => stats[platform]?.rate ?? 0

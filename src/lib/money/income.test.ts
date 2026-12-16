@@ -44,7 +44,7 @@ describe('incomeRows', () => {
 
 describe('teamIncomeCard', () => {
   test('income, cost, net', () => {
-    const stats = { ridi: { baht: 0, bought: 0, used: 0, rate: 0.5, remaining: 0, opening: null, openingAt: null, boughtSince: 0 } }
+    const stats = { ridi: { baht: 0, bought: 0, used: 0, rate: 0.5, remaining: 0, opening: null, openingAt: null, boughtSince: 0, rateSource: 'topups' as const } }
     const usage = [{ teamId: 't1', platform: 'ridi', coins: 100, deletedAt: null }, { teamId: 't2', platform: 'ridi', coins: 100, deletedAt: null }] as CoinUse[]
     expect(teamIncomeCard([inc('a', 1000), inc('b', 500, 't2')], usage, stats, 't1')).toEqual({ income: 1000, cost: 50, net: 950 })
   })

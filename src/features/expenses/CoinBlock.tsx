@@ -85,7 +85,15 @@ export function CoinBlock({ month }: { month: string }) {
                     <tr key={p.key} className="border-t">
                       <td className="px-2 py-1 font-semibold">{p.label}</td>
                       <td className="px-2 py-1">
-                        {s.bought ? rateLabel(s.rate) : <span className="text-destructive">ยังไม่มียอดเติมที่ใส่เหรียญ</span>}
+                        {s.rateSource === 'topups' && rateLabel(s.rate)}
+                        {s.rateSource === 'packs' && (
+                          <span title="ยังไม่มียอดเติมที่ใส่เหรียญ — ใช้ราคาเฉลี่ยจากตารางแพ็กในหลังบ้าน › เหรียญ">
+                            ≈ {rateLabel(s.rate)} <span className="text-xs text-muted-foreground">(ตารางแพ็ก)</span>
+                          </span>
+                        )}
+                        {s.rateSource === 'none' && (
+                          <span className="text-destructive">ยังไม่มีราคา — ใส่เหรียญในยอดเติม หรือราคาบาทในตารางแพ็ก</span>
+                        )}
                       </td>
                       <td className="px-2 py-1 text-right">
                         {s.opening === null ? '—' : (

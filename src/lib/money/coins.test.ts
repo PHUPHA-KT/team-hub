@@ -32,7 +32,7 @@ describe('coins', () => {
   test('coinStats', () => {
     expect(stats.ridi!.rate).toBeCloseTo(0.035, 10)
     expect(stats.ridi).toMatchObject({ baht: 3675, bought: 105000, used: 900, remaining: 104100 })
-    expect(stats.lezhin).toEqual({ baht: 0, bought: 0, used: 0, rate: 0, remaining: 0, opening: null, openingAt: null, boughtSince: 0 })
+    expect(stats.lezhin).toEqual({ baht: 0, bought: 0, used: 0, rate: 0, remaining: 0, opening: null, openingAt: null, boughtSince: 0, rateSource: 'none' })
   })
   test('teamCoinCost includes manual refund', () => {
     const rows = [use({ coins: 900 }), use({ coins: -300 }), use({ coins: 5, platform: 'lezhin' }), use({ teamId: 't2', coins: 1000 })]
@@ -88,5 +88,28 @@ describe('coinStats with an opening balance', () => {
     const s = coinStats([exp(5000, 175, null)], { ridi: 300 }, platforms).ridi!
     expect(s.opening).toBeNull()
     expect(s.remaining).toBe(4700)
+  })
+})
+
+describe('pack price fallback', () => {
+  const ridi: CoinPlatform = {
+    ...P('ridi', 'Ridi'),
+    packs: [{ coins: 5000, baht: 175, note: '' }, { coins: 10000, baht: 350, note: '' }, { coins: 60, baht: null, note: '₩' }],
+  }
+
+  test('no top-up with coins: rate comes from the priced packs', () => {
+    const s = coinStats([], { ridi: 1200 }, [ridi]).ridi!
+    expect(s.rateSource).toBe('packs')
+    expect(s.rate).toBeCloseTo(0.035)
+  })
+
+  test('a top-up with coins wins over the price list', () => {
+    const s = coinStats([ex('Ridi', 100, 1000)], {}, [ridi]).ridi!
+    expect(s.rateSource).toBe('topups')
+    expect(s.rate).toBe(0.1)
+  })
+
+  test('no priced pack: no rate', () => {
+    expect(coinStats([], {}, [P('lezhin', 'Lezhin')]).lezhin!.rateSource).toBe('none')
   })
 })

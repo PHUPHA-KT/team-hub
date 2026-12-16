@@ -78,7 +78,7 @@ describe('CoinBlock', () => {
 
   test('platform without a top-up', () => {
     setup()
-    expect(within(row('Lezhin')).getByText('ยังไม่มียอดเติมที่ใส่เหรียญ')).toBeInTheDocument()
+    expect(within(row('Lezhin')).getByText(/ยังไม่มีราคา/)).toBeInTheDocument()
   })
 
   test('team card cost and per-platform sub-line', () => {
