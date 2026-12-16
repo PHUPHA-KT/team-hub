@@ -1,11 +1,18 @@
 import type { CoinPlatform, CoinUse, Expense } from '@/features/money/types'
 
 export interface PlatformStat {
+  /** All-time top-ups (baht and coins) for the average rate. */
   baht: number
   bought: number
+  /** Usage since the opening balance (all-time when none is set). */
   used: number
   rate: number
+  /** Opening balance (0 when none) + top-ups since it - used. */
   remaining: number
+  opening: number | null
+  openingAt: string | null
+  /** Top-ups entered after the opening balance (all of them when none is set). */
+  boughtSince: number
 }
 export type CoinStats = Record<string, PlatformStat>
 
@@ -18,21 +25,34 @@ export function platformKeyOf(text: string, platforms: CoinPlatform[]): string |
   return platforms.find((p) => normPlatform(p.key) === n || normPlatform(p.label) === n)?.key ?? null
 }
 
-/** All-time weighted average baht per coin; `used` comes from coin_platform_totals(). */
+/**
+ * All-time weighted average baht per coin; `used` comes from coin_platform_totals(), which already
+ * skips usage logged before a platform's opening balance. Top-ups entered before the opening are
+ * likewise left out of the balance (they are already inside the opening figure) but still set the rate.
+ */
 export function coinStats(expenses: Expense[], used: Record<string, number>, platforms: CoinPlatform[]): CoinStats {
   const st: CoinStats = {}
-  for (const p of platforms) st[p.key] = { baht: 0, bought: 0, used: used[p.key] ?? 0, rate: 0, remaining: 0 }
+  for (const p of platforms) {
+    const opening = p.openingCoins ?? null
+    st[p.key] = {
+      baht: 0, bought: 0, used: used[p.key] ?? 0, rate: 0, remaining: 0,
+      opening, openingAt: opening === null ? null : (p.openingAt ?? null), boughtSince: 0,
+    }
+  }
   for (const e of expenses) {
     const k = platformKeyOf(e.platform, platforms)
     const c = Number(e.coins)
     if (k && c > 0) {
-      st[k]!.baht += e.amount
-      st[k]!.bought += c
+      const s = st[k]!
+      s.baht += e.amount
+      s.bought += c
+      const since = !s.openingAt || (e.createdAt ? Date.parse(e.createdAt) > Date.parse(s.openingAt) : false)
+      if (since) s.boughtSince += c
     }
   }
   for (const s of Object.values(st)) {
     s.rate = s.bought ? s.baht / s.bought : 0
-    s.remaining = s.bought - s.used
+    s.remaining = (s.opening ?? 0) + s.boughtSince - s.used
   }
   return st
 }

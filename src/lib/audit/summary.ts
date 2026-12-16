@@ -25,8 +25,9 @@ export const FIELD_LABEL: Record<string, string> = {
   platform: 'แพลตฟอร์ม', amount: 'จำนวนเงิน', note: 'หมายเหตุ', date: 'วันที่', month: 'เดือน', coins: 'เหรียญ', reimbursed: 'เบิกคืนแล้ว',
   status: 'สถานะ', role: 'บทบาท', user_id: 'บัญชี', ticked_at: 'ติ๊กเมื่อ', new_story_id: 'เรื่องใหม่', story_id: 'เรื่อง',
   deleted_at: 'ลบเมื่อ', done_at: 'เสร็จเมื่อ', open_date: 'วันเปิด', first_date: 'วันแรก',
+  opening_coins: 'ยอดคงเหลือที่ตั้ง',
 }
-const SKIP = new Set(['updated_at', 'created_at', 'month_dates_since', 'code_keys', 'chain_id'])
+const SKIP = new Set(['updated_at', 'created_at', 'opening_at', 'month_dates_since', 'code_keys', 'chain_id'])
 export const ID_FIELDS = new Set(['person_id', 'team_id', 'owner_person_id'])
 
 /** Thai label for the audited table, shown on the global history page. */

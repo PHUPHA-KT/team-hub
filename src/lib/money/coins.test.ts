@@ -32,7 +32,7 @@ describe('coins', () => {
   test('coinStats', () => {
     expect(stats.ridi!.rate).toBeCloseTo(0.035, 10)
     expect(stats.ridi).toMatchObject({ baht: 3675, bought: 105000, used: 900, remaining: 104100 })
-    expect(stats.lezhin).toEqual({ baht: 0, bought: 0, used: 0, rate: 0, remaining: 0 })
+    expect(stats.lezhin).toEqual({ baht: 0, bought: 0, used: 0, rate: 0, remaining: 0, opening: null, openingAt: null, boughtSince: 0 })
   })
   test('teamCoinCost includes manual refund', () => {
     const rows = [use({ coins: 900 }), use({ coins: -300 }), use({ coins: 5, platform: 'lezhin' }), use({ teamId: 't2', coins: 1000 })]
@@ -60,5 +60,33 @@ describe('normalizeHost', () => {
     expect(normalizeHost('lezhin.com:8080/x')).toBe('lezhin.com')
     expect(normalizeHost('www.toptoon.com')).toBe('toptoon.com')
     expect(normalizeHost('   ')).toBe('')
+  })
+})
+
+describe('coinStats with an opening balance', () => {
+  const at = '2026-12-16T05:00:00Z'
+  const withOpening = platforms.map((p) => (p.key === 'ridi' ? { ...p, openingCoins: 400, openingAt: at } : p))
+  const exp = (coins: number, amount: number, createdAt: string | null): Expense =>
+    ({ id: createdAt ?? 'x', platform: 'Ridi', amount, date: null, note: '', coins, reimbursed: false, createdBy: null, createdAt, deletedAt: null })
+
+  test('remaining = opening + top-ups after it - usage after it', () => {
+    const s = coinStats(
+      [exp(5000, 175, '2026-12-01T00:00:00Z'), exp(10000, 350, '2026-12-17T00:00:00Z')],
+      { ridi: 300 },
+      withOpening,
+    ).ridi!
+    expect(s.boughtSince).toBe(10000)
+    expect(s.remaining).toBe(400 + 10000 - 300)
+    expect(s.rate).toBeCloseTo(525 / 15000)
+  })
+
+  test('top-ups with no created time do not count after an opening', () => {
+    expect(coinStats([exp(5000, 175, null)], {}, withOpening).ridi!.remaining).toBe(400)
+  })
+
+  test('no opening keeps the old all-time balance', () => {
+    const s = coinStats([exp(5000, 175, null)], { ridi: 300 }, platforms).ridi!
+    expect(s.opening).toBeNull()
+    expect(s.remaining).toBe(4700)
   })
 })

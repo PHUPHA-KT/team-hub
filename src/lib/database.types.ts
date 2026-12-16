@@ -93,14 +93,14 @@ isOneToOne: false
                   ]
                 },"coin_platforms": {
                   Row: {
-                    "host": string,"key": string,"label": string,"packs": NonNullable<Json>,"per_ep": number,"sort": number,"unit": string,"updated_at": string | null
+                    "host": string,"key": string,"label": string,"opening_at": string | null,"opening_coins": number | null,"packs": NonNullable<Json>,"per_ep": number,"sort": number,"unit": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "host"?: string,"key": string,"label": string,"packs"?: NonNullable<Json>,"per_ep": number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
+                    "host"?: string,"key": string,"label": string,"opening_at"?: string | null,"opening_coins"?: number | null,"packs"?: NonNullable<Json>,"per_ep": number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
                   }
                   Update: {
-                    "host"?: string,"key"?: string,"label"?: string,"packs"?: NonNullable<Json>,"per_ep"?: number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
+                    "host"?: string,"key"?: string,"label"?: string,"opening_at"?: string | null,"opening_coins"?: number | null,"packs"?: NonNullable<Json>,"per_ep"?: number,"sort"?: number,"unit"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     
@@ -554,6 +554,9 @@ isOneToOne: true
 "is_lead_of":
 { Args: { "p_team": string }; Returns: boolean
                            },
+"is_worker_of":
+{ Args: { "p_team": string }; Returns: boolean
+                           },
 "lc_check":
 { Args: { "p_found": boolean,"p_story": string }; Returns: Json
                            },
@@ -620,6 +623,9 @@ isOneToOne: true
                            },
 "season_check":
 { Args: { "p_story": string }; Returns: undefined
+                           },
+"set_coin_opening":
+{ Args: { "p_coins": number,"p_platform": string }; Returns: undefined
                            },
 "set_income":
 { Args: { "p_amount": number,"p_month": string,"p_story": string }; Returns: undefined

@@ -12,6 +12,9 @@ export interface CoinPlatform {
   unit: string
   packs: CoinPack[]
   sort: number
+  /** Real balance an admin recorded at openingAt; usage and top-ups before it no longer count. */
+  openingCoins?: number | null
+  openingAt?: string | null
 }
 
 export interface Expense {
@@ -24,6 +27,8 @@ export interface Expense {
   coins: number | null
   reimbursed: boolean
   createdBy: string | null
+  /** ISO timestamp; compared with a platform's openingAt. */
+  createdAt?: string | null
   deletedAt: string | null
 }
 

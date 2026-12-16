@@ -10,9 +10,11 @@ import { useConfirm } from '@/features/work/components/ConfirmDialog'
 import { coinStats, teamCoinCost } from '@/lib/money/coins'
 import { fmtNum, money, monthLabel, rateLabel } from '@/lib/money/format'
 import { canRestoreTeamRow, isLeadOf } from '@/lib/permissions'
+import { fmtBangkok } from '@/lib/audit/summary'
+import { CoinOpeningDialog } from './CoinOpeningDialog'
 import { CoinUseDialog } from './CoinUseDialog'
 
-const NOTE = 'นับตั้งแต่เริ่มใส่จำนวนเหรียญ · ใส่ตอนค้าง 1 ตอน = ใช้เหรียญตามเว็บ (Ridi 300 · Toptoon 3 · Mr.Blue 300 · Lezhin ตั้งรายเรื่อง ค่าเริ่มต้น 3) · คงเหลือไม่ตรงกับในแอป = มีตอนที่ลืมใส่'
+const NOTE = 'นับตั้งแต่ตั้งยอดคงเหลือ (หรือตั้งแต่เริ่มใส่จำนวนเหรียญ ถ้ายังไม่ได้ตั้ง) · ใส่ตอนค้าง 1 ตอน = ใช้เหรียญตามเว็บ (Ridi 300 · Toptoon 3 · Mr.Blue 300 · Lezhin ตั้งรายเรื่อง ค่าเริ่มต้น 3) · คงเหลือไม่ตรงกับในแอป = มีตอนที่ลืมใส่'
 
 export function CoinBlock({ month }: { month: string }) {
   const { data: me } = useMe()
@@ -25,6 +27,7 @@ export function CoinBlock({ month }: { month: string }) {
   const confirm = useConfirm()
   const [open, setOpen] = useState(false)
   const [dlg, setDlg] = useState(false)
+  const [openingDlg, setOpeningDlg] = useState(false)
   if (!me) return null
 
   const stats = coinStats(expenses, totals, platforms)
@@ -39,7 +42,8 @@ export function CoinBlock({ month }: { month: string }) {
   const known = new Set(teams.map((t) => t.id))
   const extra = [...new Set(rows.map((u) => u.teamId))].filter((id) => !known.has(id))
   const cards = [...visible.map((t) => ({ id: t.id, name: t.name })), ...extra.map((id) => ({ id, name: 'ทีม?' }))]
-  const showTable = platforms.some((p) => stats[p.key]?.bought || stats[p.key]?.used)
+  const hasRow = (k: string) => Boolean(stats[k]?.bought || stats[k]?.used || stats[k]?.opening !== null)
+  const showTable = me.isAdmin || platforms.some((p) => hasRow(p.key))
 
   async function remove(u: CoinUse) {
     const code = (u.storyId && codeOf.get(u.storyId)) || platLabel(u.platform)
@@ -52,8 +56,11 @@ export function CoinBlock({ month }: { month: string }) {
     <section className="grid gap-3 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">🪙 เหรียญ — แยกตามทีม</h2>
+        {me.isAdmin && (
+          <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setOpeningDlg(true)}>ตั้งยอดคงเหลือ</Button>
+        )}
         {writable.length > 0 && (
-          <Button type="button" size="sm" variant="outline" className="ml-auto" onClick={() => setDlg(true)}>+ ใช้เหรียญ (ใส่เอง)</Button>
+          <Button type="button" size="sm" variant="outline" className={me.isAdmin ? undefined : 'ml-auto'} onClick={() => setDlg(true)}>+ ใช้เหรียญ (ใส่เอง)</Button>
         )}
       </div>
 
@@ -65,13 +72,14 @@ export function CoinBlock({ month }: { month: string }) {
                 <tr>
                   <th className="px-2 py-1 font-medium">เว็บ</th>
                   <th className="px-2 py-1 font-medium">บาท/เหรียญ (เฉลี่ย)</th>
+                  <th className="px-2 py-1 text-right font-medium">ยอดตั้ง</th>
                   <th className="px-2 py-1 text-right font-medium">เติม</th>
                   <th className="px-2 py-1 text-right font-medium">ใช้</th>
                   <th className="px-2 py-1 text-right font-medium">คงเหลือตามระบบ</th>
                 </tr>
               </thead>
               <tbody>
-                {platforms.filter((p) => stats[p.key]?.bought || stats[p.key]?.used).map((p) => {
+                {platforms.filter((p) => me.isAdmin || hasRow(p.key)).map((p) => {
                   const s = stats[p.key]!
                   return (
                     <tr key={p.key} className="border-t">
@@ -79,7 +87,15 @@ export function CoinBlock({ month }: { month: string }) {
                       <td className="px-2 py-1">
                         {s.bought ? rateLabel(s.rate) : <span className="text-destructive">ยังไม่มียอดเติมที่ใส่เหรียญ</span>}
                       </td>
-                      <td className="px-2 py-1 text-right">{fmtNum(s.bought)}</td>
+                      <td className="px-2 py-1 text-right">
+                        {s.opening === null ? '—' : (
+                          <span title={s.openingAt ? `ตั้งเมื่อ ${fmtBangkok(s.openingAt)}` : undefined}>
+                            {fmtNum(s.opening)}
+                            {s.openingAt && <span className="block text-xs text-muted-foreground">{fmtBangkok(s.openingAt)}</span>}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-2 py-1 text-right">{fmtNum(s.boughtSince)}</td>
                       <td className="px-2 py-1 text-right">{fmtNum(s.used)}</td>
                       <td className="px-2 py-1 text-right">
                         <span className={s.remaining < 0 ? 'text-destructive' : undefined}>{fmtNum(s.remaining)} {p.unit}</span>
@@ -155,6 +171,7 @@ export function CoinBlock({ month }: { month: string }) {
       </div>
 
       {dlg && <CoinUseDialog teams={writable} platforms={platforms} onClose={() => setDlg(false)} />}
+      {openingDlg && <CoinOpeningDialog platforms={platforms} stats={stats} onClose={() => setOpeningDlg(false)} />}
     </section>
   )
 }

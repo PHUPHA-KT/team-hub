@@ -74,25 +74,25 @@ beforeEach(() => {
 describe('row mapping', () => {
   test('coin platforms: numeric strings become numbers, packs normalised', async () => {
     state.read = {
-      data: [{ key: 'ridi', label: 'Ridi', host: 'ridibooks.com', per_ep: '300', unit: 'cash', sort: 1, packs: [{ coins: '1000', baht: '600', note: '' }, { coins: 5, baht: null, note: '5,000₩' }] }],
+      data: [{ key: 'ridi', label: 'Ridi', host: 'ridibooks.com', per_ep: '300', unit: 'cash', sort: 1, opening_coins: '400', opening_at: '2026-12-16T05:00:00Z', packs: [{ coins: '1000', baht: '600', note: '' }, { coins: 5, baht: null, note: '5,000₩' }] }],
       error: null,
     }
     const { result } = renderHook(() => useCoinPlatforms(), { wrapper })
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.data).toEqual([
-      { key: 'ridi', label: 'Ridi', host: 'ridibooks.com', perEp: 300, unit: 'cash', sort: 1, packs: [{ coins: 1000, baht: 600, note: '' }, { coins: 5, baht: null, note: '5,000₩' }] },
+      { key: 'ridi', label: 'Ridi', host: 'ridibooks.com', perEp: 300, unit: 'cash', sort: 1, openingCoins: 400, openingAt: '2026-12-16T05:00:00Z', packs: [{ coins: 1000, baht: 600, note: '' }, { coins: 5, baht: null, note: '5,000₩' }] },
     ])
   })
 
   test('expenses', async () => {
     state.read = {
-      data: [{ id: 'e1', platform: 'Ridi', amount: '3525.5', date: '2026-03-02', note: 'n', coins: '1000', reimbursed: false, created_by: 'u1', deleted_at: null }],
+      data: [{ id: 'e1', platform: 'Ridi', amount: '3525.5', date: '2026-03-02', note: 'n', coins: '1000', reimbursed: false, created_by: 'u1', created_at: '2026-03-02T01:00:00Z', deleted_at: null }],
       error: null,
     }
     const { result } = renderHook(() => useExpenses(), { wrapper })
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(result.current.data).toEqual([
-      { id: 'e1', platform: 'Ridi', amount: 3525.5, date: '2026-03-02', note: 'n', coins: 1000, reimbursed: false, createdBy: 'u1', deletedAt: null },
+      { id: 'e1', platform: 'Ridi', amount: 3525.5, date: '2026-03-02', note: 'n', coins: 1000, reimbursed: false, createdBy: 'u1', createdAt: '2026-03-02T01:00:00Z', deletedAt: null },
     ])
     expect(calls).toContain('range(0,999)')
   })

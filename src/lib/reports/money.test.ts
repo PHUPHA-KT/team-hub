@@ -3,8 +3,8 @@ import type { CoinStats } from '@/lib/money/coins'
 import { moneyByMonth } from './money'
 
 const stats: CoinStats = {
-  ridi: { baht: 0, bought: 0, used: 0, rate: 0.5, remaining: 0 },
-  lezhin: { baht: 0, bought: 0, used: 0, rate: 2, remaining: 0 },
+  ridi: { baht: 0, bought: 0, used: 0, rate: 0.5, remaining: 0, opening: null, openingAt: null, boughtSince: 0 },
+  lezhin: { baht: 0, bought: 0, used: 0, rate: 2, remaining: 0, opening: null, openingAt: null, boughtSince: 0 },
 }
 const months = ['2026-11', '2026-12']
 const all = () => true

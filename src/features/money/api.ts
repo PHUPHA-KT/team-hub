@@ -27,7 +27,10 @@ function monthEnd(month: string): string {
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 
-interface PlatformRow { key: string; label: string; host: string; per_ep: unknown; unit: string; packs: unknown; sort: number }
+interface PlatformRow {
+  key: string; label: string; host: string; per_ep: unknown; unit: string; packs: unknown; sort: number
+  opening_coins?: unknown; opening_at?: string | null
+}
 
 export function mapPlatform(r: PlatformRow): CoinPlatform {
   const packs = Array.isArray(r.packs) ? (r.packs as { coins: unknown; baht: unknown; note?: string }[]) : []
@@ -39,6 +42,8 @@ export function mapPlatform(r: PlatformRow): CoinPlatform {
     unit: r.unit,
     packs: packs.map((p): CoinPack => ({ coins: num(p.coins), baht: numOrNull(p.baht), note: p.note ?? '' })),
     sort: r.sort,
+    openingCoins: numOrNull(r.opening_coins),
+    openingAt: r.opening_at ?? null,
   }
 }
 
@@ -46,7 +51,7 @@ export function useCoinPlatforms(): UseQueryResult<CoinPlatform[]> {
   return useQuery({
     queryKey: moneyKeys.platforms,
     queryFn: async (): Promise<CoinPlatform[]> => {
-      const { data, error } = await supabase.from('coin_platforms').select('key, label, host, per_ep, unit, packs, sort').order('sort')
+      const { data, error } = await supabase.from('coin_platforms').select('key, label, host, per_ep, unit, packs, sort, opening_coins, opening_at').order('sort')
       if (error) throw error
       return ((data ?? []) as unknown as PlatformRow[]).map(mapPlatform)
     },
@@ -55,10 +60,10 @@ export function useCoinPlatforms(): UseQueryResult<CoinPlatform[]> {
 
 interface ExpenseRow {
   id: string; platform: string; amount: unknown; date: string | null; note: string; coins: unknown
-  reimbursed: boolean; created_by: string | null; deleted_at: string | null
+  reimbursed: boolean; created_by: string | null; created_at?: string | null; deleted_at: string | null
 }
 
-const EXPENSE_COLS = 'id, platform, amount, date, note, coins, reimbursed, created_by, deleted_at'
+const EXPENSE_COLS = 'id, platform, amount, date, note, coins, reimbursed, created_by, created_at, deleted_at'
 
 export function mapExpense(r: ExpenseRow): Expense {
   return {
@@ -70,6 +75,7 @@ export function mapExpense(r: ExpenseRow): Expense {
     coins: numOrNull(r.coins),
     reimbursed: r.reimbursed,
     createdBy: r.created_by,
+    createdAt: r.created_at ?? null,
     deletedAt: r.deleted_at,
   }
 }
@@ -292,6 +298,15 @@ export async function addCoinUse(i: { teamId: string; platform: string; coins: n
     .from('coin_usage')
     .insert({ team_id: i.teamId, platform: i.platform, coins: i.coins, note: i.note } as never)
   if (error) return error.code === '42501' ? fail({ message: NO_RIGHTS }) : fail(error)
+  await inv('coinUsage')
+  return true
+}
+
+/** Record the real balance of a platform now (null clears it). Admin only. */
+export async function setCoinOpening(platform: string, coins: number | null): Promise<boolean> {
+  const { error } = await supabase.rpc('set_coin_opening', { p_platform: platform, p_coins: coins as number })
+  if (error) return fail(error)
+  await inv('coinPlatforms')
   await inv('coinUsage')
   return true
 }
