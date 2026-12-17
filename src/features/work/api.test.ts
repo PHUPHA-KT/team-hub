@@ -89,6 +89,35 @@ describe('work api', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['story_status'] })
   })
 
+  test('setStatus updates the cached map before the server answers', async () => {
+    const key = ['story_status', 'w-test']
+    queryClient.setQueryData(key, { s1: { อังคาร: 'skipped' } })
+    let release!: () => void
+    state.rpc = { data: null, error: null }
+    const gate = new Promise<void>((r) => (release = r))
+    const rpcSpy = vi.spyOn(await import('@/lib/supabase').then((m) => m.supabase), 'rpc').mockImplementationOnce(
+      (name: string, args: unknown) => {
+        rpcCalls.push({ name, args })
+        return gate.then(() => state.rpc) as never
+      },
+    )
+    const done = setStatus('s1', 'จันทร์', 'done')
+    await waitFor(() => expect(queryClient.getQueryData(key)).toEqual({ s1: { อังคาร: 'skipped', จันทร์: 'done' } }))
+    release()
+    expect(await done).toBe(true)
+    rpcSpy.mockRestore()
+    queryClient.removeQueries({ queryKey: key })
+  })
+
+  test('setStatus rolls the cache back when the server refuses', async () => {
+    const key = ['story_status', 'w-test']
+    queryClient.setQueryData(key, { s1: { จันทร์: 'done' } })
+    state.rpc = { data: null, error: { message: 'ไม่มีสิทธิ์ในทีมนี้' } }
+    expect(await setStatus('s1', 'จันทร์', 'pending')).toBe(false)
+    expect(queryClient.getQueryData(key)).toEqual({ s1: { จันทร์: 'done' } })
+    queryClient.removeQueries({ queryKey: key })
+  })
+
   test('setStatus toasts the server message on error', async () => {
     state.rpc = { data: null, error: { message: 'ไม่มีสิทธิ์ในทีมนี้' } }
     expect(await setStatus('s1', 'จันทร์', 'done')).toBe(false)

@@ -199,17 +199,37 @@ async function call<N extends keyof Fns>(name: N, args: Fns[N]['Args']): Promise
   return { data: (data ?? null) as Fns[N]['Returns'] | null, error }
 }
 
+// The refetch is not awaited: the server is ~150 ms away per round trip, and the screen updates when it lands.
 async function rpcDone<N extends keyof Fns>(name: N, args: Fns[N]['Args'], ...keys: string[]): Promise<boolean> {
   const { error } = await call(name, args)
   if (error) return fail(error)
-  await inv(...keys)
+  void inv(...keys)
   return true
+}
+
+/** StatusMap with one story/key set; 'pending' is stored as no row. */
+export function patchStatusMap(map: StatusMap, storyId: string, key: string, status: Status): StatusMap {
+  const row = { ...map[storyId] }
+  if (status === 'pending') delete row[key]
+  else row[key] = status
+  return { ...map, [storyId]: row }
 }
 
 // ── Status, backlog, member RPCs ────────────────────────────────────────────
 
-export function setStatus(storyId: string, key: string, status: Status): Promise<boolean> {
-  return rpcDone('set_story_status', { p_story: storyId, p_key: key, p_status: status }, 'story_status')
+/** Optimistic: the button flips at once; the cache rolls back if the server refuses. */
+export async function setStatus(storyId: string, key: string, status: Status): Promise<boolean> {
+  const filter = { queryKey: ['story_status'] }
+  await queryClient.cancelQueries(filter)
+  const before = queryClient.getQueriesData<StatusMap>(filter)
+  queryClient.setQueriesData<StatusMap>(filter, (old) => (old ? patchStatusMap(old, storyId, key, status) : old))
+  const { error } = await call('set_story_status', { p_story: storyId, p_key: key, p_status: status })
+  if (error) {
+    for (const [k, data] of before) queryClient.setQueryData(k, data)
+    return fail(error)
+  }
+  void inv('story_status')
+  return true
 }
 
 export async function addBacklog(storyId: string, eps: string[]): Promise<number | null> {
