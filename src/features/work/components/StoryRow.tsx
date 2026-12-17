@@ -74,10 +74,11 @@ export function StoryRow({ story, rowDay, statuses, me, canLead, onOpenBacklog, 
   return (
     <div
       data-testid={`row-${story.id}-${rowDay}`}
-      className={cn('flex items-center gap-2 border-b border-border bg-card px-3 py-2 last:border-b-0', paused && 'opacity-60')}
+      className={cn('flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 last:border-b-0 sm:flex-nowrap sm:px-3', paused && 'opacity-60')}
     >
       <CopyButtons story={story} rowDay={rowDay} />
-      <div className="min-w-0 flex-1">
+      {/* Phones: the title keeps a readable width and the buttons wrap onto the next line. */}
+      <div className="min-w-48 flex-1 sm:min-w-0">
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <SourceBadge link={story.link} />
           <span className="font-medium">
