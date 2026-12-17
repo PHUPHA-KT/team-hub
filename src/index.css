@@ -58,6 +58,9 @@
   html {
     @apply font-sans;
     /* Sarabun reads small at 16px; scale the whole rem-based UI up (respects the browser's own font setting). */
-    font-size: 125%;
+    font-size: 112.5%;
+    @media (min-width: 768px) {
+      font-size: 125%;
+    }
     }
 }

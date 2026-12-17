@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { useSession } from '@/features/auth/AuthProvider'
 import { useMe } from '@/features/auth/useMe'
@@ -23,6 +23,7 @@ export function AppShell() {
   const { session, loading } = useSession()
   const { data: me, isLoading, error } = useMe()
   const { prefs } = usePrefs()
+  const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme
@@ -37,10 +38,10 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <WorkRealtime />
-      <Sidebar me={me} />
+      <Sidebar me={me} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar me={me} />
-        <main className="flex-1 p-4">
+        <TopBar me={me} onMenu={() => setNavOpen(true)} />
+        <main className="flex-1 p-2 sm:p-4">
           <Outlet />
         </main>
       </div>

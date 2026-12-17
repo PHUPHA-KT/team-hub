@@ -9,11 +9,29 @@ const GROUPS: { group: NavItem['group']; title: string }[] = [
   { group: 'admin', title: 'ระบบ' },
 ]
 
-export function Sidebar({ me }: { me: Me }) {
+/**
+ * Desktop (md+): a sticky column. Phones: hidden until `open`, then a drawer over the page with a backdrop;
+ * picking a page or tapping the backdrop calls `onClose`.
+ */
+export function Sidebar({ me, open = false, onClose }: { me: Me; open?: boolean; onClose?: () => void }) {
   const items = navItems(me)
   return (
-    <nav aria-label="เมนูหลัก" className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
-      <div className="px-2 text-base font-semibold text-sidebar-primary">Team Hub</div>
+    <>
+      {open && <div aria-hidden className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={onClose} />}
+    <nav
+      aria-label="เมนูหลัก"
+      className={cn(
+        'flex h-screen w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground',
+        'fixed inset-y-0 left-0 z-50 md:sticky md:top-0 md:flex',
+        open ? 'flex' : 'hidden',
+      )}
+    >
+      <div className="flex items-center justify-between px-2">
+        <span className="text-base font-semibold text-sidebar-primary">Team Hub</span>
+        {open && (
+          <button type="button" aria-label="ปิดเมนู" className="rounded-sm px-2 text-lg md:hidden" onClick={onClose}>✕</button>
+        )}
+      </div>
       {GROUPS.map(({ group, title }) => {
         const list = items.filter((i) => i.group === group)
         if (list.length === 0) return null
@@ -25,6 +43,7 @@ export function Sidebar({ me }: { me: Me }) {
                 key={i.key}
                 to={i.path}
                 end={i.path === '/'}
+                onClick={onClose}
                 className={({ isActive }) =>
                   cn('rounded-sm px-2 py-1.5 text-sm hover:bg-sidebar-accent/60', isActive && 'bg-sidebar-accent text-sidebar-accent-foreground')
                 }
@@ -36,5 +55,6 @@ export function Sidebar({ me }: { me: Me }) {
         )
       })}
     </nav>
+    </>
   )
 }
