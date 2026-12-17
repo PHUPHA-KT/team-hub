@@ -18,6 +18,14 @@ const api = vi.hoisted(() => ({
 }))
 const sched = vi.hoisted(() => ({ data: [{ id: 's1', chainId: 'chain-s1' }] as { id: string; chainId: string }[] | undefined }))
 vi.mock('./api', () => ({ ...api, useSchedule: () => ({ data: sched.data }) }))
+const money = vi.hoisted(() => ({
+  addCoinUse: vi.fn(() => Promise.resolve(true)),
+  platforms: [
+    { key: 'ridi', label: 'Ridi', host: 'ridibooks.com', perEp: 300, unit: 'คุกกี้', packs: [], sort: 1 },
+    { key: 'lezhin', label: 'Lezhin', host: 'lezhin.com', perEp: 3, unit: 'เหรียญ', packs: [], sort: 2 },
+  ],
+}))
+vi.mock('@/features/money/api', () => ({ addCoinUse: money.addCoinUse, useCoinPlatforms: () => ({ data: money.platforms }) }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -122,5 +130,54 @@ describe('NewStoryDialog', () => {
     unmount()
     open({ card: { id: 'c1', teamId: 't1', code: '18-27', link: '', gdrive: '', days: [], monthDates: [], chainId: 'x' } as never })
     expect(screen.queryByLabelText('ทีม')).not.toBeInTheDocument()
+  })
+
+  describe('bought episodes', () => {
+    test('records eps × the platform rate found from the link as the team usage', async () => {
+      open()
+      await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+      await userEvent.type(screen.getByLabelText('ลิงก์ต้นทาง (ไม่บังคับ)'), 'https://ridibooks.com/books/1')
+      await userEvent.type(screen.getByLabelText('จำนวนตอนที่ซื้อ'), '6')
+      expect(screen.getByText(/= 1,800 คุกกี้/)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(api.createNewStory).toHaveBeenCalled()
+      expect(money.addCoinUse).toHaveBeenCalledWith({ teamId: 't1', platform: 'ridi', coins: 1800, note: 'เปิดเรื่องใหม่ 18-29 · 6 ตอน' })
+    })
+
+    test('no platform from the link: asks for one and saves nothing', async () => {
+      open()
+      await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+      await userEvent.type(screen.getByLabelText('จำนวนตอนที่ซื้อ'), '6')
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(toastError).toHaveBeenCalledWith('เลือกเว็บที่ซื้อ')
+      expect(api.createNewStory).not.toHaveBeenCalled()
+      await userEvent.selectOptions(screen.getByLabelText('เว็บที่ซื้อ'), 'lezhin')
+      await userEvent.clear(screen.getByLabelText('เหรียญต่อตอน'))
+      await userEvent.type(screen.getByLabelText('เหรียญต่อตอน'), '4')
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(money.addCoinUse).toHaveBeenCalledWith(expect.objectContaining({ platform: 'lezhin', coins: 24 }))
+    })
+
+    test('a bad count is refused before anything is saved', async () => {
+      open()
+      await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+      await userEvent.type(screen.getByLabelText('จำนวนตอนที่ซื้อ'), '0')
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(toastError).toHaveBeenCalledWith('จำนวนตอนที่ซื้อต้องเป็นจำนวนเต็มมากกว่า 0')
+      expect(api.createNewStory).not.toHaveBeenCalled()
+    })
+
+    test('left empty: no usage row', async () => {
+      open()
+      await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(api.createNewStory).toHaveBeenCalled()
+      expect(money.addCoinUse).not.toHaveBeenCalled()
+    })
+
+    test('editing an existing card has no bought field', () => {
+      open({ card: { id: 'n1', teamId: 't1', code: '18-29', link: '', gdrive: '', days: ['จันทร์'], monthDates: [] } as never })
+      expect(screen.queryByLabelText('จำนวนตอนที่ซื้อ')).toBeNull()
+    })
   })
 })

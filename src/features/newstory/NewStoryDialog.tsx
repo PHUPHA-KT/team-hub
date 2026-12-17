@@ -6,8 +6,10 @@ import { Input } from '@/components/ui/input'
 import { useTeams } from '@/features/admin/teams/api'
 import { useMe } from '@/features/auth/useMe'
 import { usePrefs } from '@/features/shell/usePrefs'
+import { addCoinUse, useCoinPlatforms } from '@/features/money/api'
 import { DayPicker } from '@/features/work/components/DayPicker'
 import type { DayName } from '@/features/work/types'
+import { platformForLink } from '@/lib/money/coins'
 import { isLeadOf } from '@/lib/permissions'
 import { parseMonthDates } from '@/lib/work/stories'
 import { DAY_ORDER } from '@/lib/work/time'
@@ -57,6 +59,18 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
   const [days, setDays] = useState<DayName[]>(seed?.days ?? [])
   const [dates, setDates] = useState(seed?.monthDates?.join(', ') ?? '')
   const [busy, setBusy] = useState(false)
+  // Bought episodes (add only): recorded as the team's coin usage once the story is saved.
+  const { data: platforms = [] } = useCoinPlatforms()
+  const [bought, setBought] = useState('')
+  const [platformPick, setPlatformPick] = useState<string | null>(null)
+  const [perPick, setPerPick] = useState<string | null>(null)
+  const detected = platformForLink(link, platforms)
+  const platformKey = platformPick ?? detected?.key ?? ''
+  const platform = platforms.find((p) => p.key === platformKey)
+  const per = perPick ?? (platform?.perEp ? String(platform.perEp) : '')
+  const boughtN = Number(bought.trim())
+  const perN = Number(per)
+  const wantsCoins = bought.trim() !== ''
 
   async function save() {
     const trimmed = code.trim()
@@ -65,6 +79,11 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
     const byDate = days.includes(MONTH_DAY)
     const monthDates = byDate ? parseMonthDates(dates) : []
     if (byDate && monthDates.length === 0) return void toast.error('ใส่วันที่ของเดือน เช่น 8, 18, 28')
+    if (wantsCoins) {
+      if (!Number.isInteger(boughtN) || boughtN <= 0) return void toast.error('จำนวนตอนที่ซื้อต้องเป็นจำนวนเต็มมากกว่า 0')
+      if (!platform) return void toast.error('เลือกเว็บที่ซื้อ')
+      if (!(perN > 0)) return void toast.error('ใส่เหรียญต่อตอน')
+    }
     const picked = DAY_ORDER.filter((d) => days.includes(d))
     const input: NewStoryInput = {
       teamId, code: trimmed, link: link.trim(), gdrive: gdrive.trim(), monthDates,
@@ -82,10 +101,19 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
         : fromScheduleId
           ? (await newStoryFromSchedule(fromScheduleId, input)) !== null
           : (await createNewStory(input)) !== null
-      if (ok) {
-        toast.success('บันทึกแล้ว')
-        onClose()
+      if (!ok) return
+      if (!card && wantsCoins && platform) {
+        const coins = boughtN * perN
+        const saved = await addCoinUse({ teamId, platform: platform.key, coins, note: `เปิดเรื่องใหม่ ${trimmed} · ${boughtN} ตอน` })
+        if (!saved) {
+          toast.error('บันทึกเรื่องแล้ว แต่บันทึกเหรียญไม่สำเร็จ — ใส่เองที่หน้าค่าใช้จ่าย › ใช้เหรียญ')
+          return onClose()
+        }
+        toast.success(`บันทึกแล้ว · ใช้ ${coins.toLocaleString()} ${platform.unit || 'เหรียญ'}`)
+        return onClose()
       }
+      toast.success('บันทึกแล้ว')
+      onClose()
     } finally {
       setBusy(false)
     }
@@ -119,6 +147,29 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
               <legend className="text-sm font-medium">วันที่ลง (ไม่บังคับ — ใช้ตอนย้ายเข้างานประจำ)</legend>
               <DayPicker days={days} dates={dates} onDays={setDays} onDates={setDates} omit={['จบแล้ว']} />
             </fieldset>
+            {!card && (
+              <fieldset className="grid gap-1.5">
+                <legend className="text-sm font-medium">ตอนที่ซื้อแล้ว (ไม่บังคับ — นับเป็นเหรียญที่ทีมใช้)</legend>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input id="nd-bought" aria-label="จำนวนตอนที่ซื้อ" type="number" className="w-24" value={bought} placeholder="เช่น 6" onChange={(e) => setBought(e.target.value)} />
+                  <span className="text-sm">ตอน</span>
+                  {wantsCoins && (
+                    <>
+                      <select aria-label="เว็บที่ซื้อ" className={`${selectCls} w-auto`} value={platformKey} onChange={(e) => { setPlatformPick(e.target.value); setPerPick(null) }}>
+                        {!platform && <option value="">— เลือกเว็บ —</option>}
+                        {platforms.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+                      </select>
+                      <span className="text-sm">×</span>
+                      <Input aria-label="เหรียญต่อตอน" type="number" min={0} step="any" className="w-24" value={per} onChange={(e) => setPerPick(e.target.value)} />
+                      <span className="text-sm">{platform?.unit || 'เหรียญ'}/ตอน</span>
+                    </>
+                  )}
+                </div>
+                {wantsCoins && boughtN > 0 && perN > 0 && (
+                  <p className="text-xs text-muted-foreground">= {(boughtN * perN).toLocaleString()} {platform?.unit || 'เหรียญ'} · ลงเป็น "ใช้เหรียญ" ของทีมนี้ ดู/ลบได้ที่หน้าค่าใช้จ่าย</p>
+                )}
+              </fieldset>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit" disabled={busy || awaitingChain}>บันทึก</Button>

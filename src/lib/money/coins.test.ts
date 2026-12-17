@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { CoinPlatform, CoinUse, Expense } from '@/features/money/types'
-import { coinStats, normalizeHost, normPlatform, platformKeyOf, storyCoinCost, teamCoinCost } from '@/lib/money/coins'
+import { coinStats, normalizeHost, normPlatform, platformForLink, platformKeyOf, storyCoinCost, teamCoinCost } from '@/lib/money/coins'
 
 const P = (key: string, label: string): CoinPlatform => ({ key, label, host: '', perEp: 0, unit: '', packs: [], sort: 0 })
 const platforms = [P('ridi', 'Ridi'), P('lezhin', 'Lezhin'), P('toptoon', 'Toptoon'), P('mrblue', 'Mr.Blue')]
@@ -113,3 +113,19 @@ describe('pack price fallback', () => {
     expect(coinStats([], {}, [P('lezhin', 'Lezhin')]).lezhin!.rateSource).toBe('none')
   })
 })
+
+describe('platformForLink', () => {
+  const P = [
+    { key: 'b', label: 'B', host: 'example.com', perEp: 1, unit: '', packs: [], sort: 2 },
+    { key: 'a', label: 'A', host: 'ridibooks.com', perEp: 1, unit: '', packs: [], sort: 1 },
+    { key: 'n', label: 'N', host: '', perEp: 1, unit: '', packs: [], sort: 0 },
+  ]
+  test('matches host, subdomains and www, like the DB story_platform()', () => {
+    expect(platformForLink('https://ridibooks.com/books/1', P)?.key).toBe('a')
+    expect(platformForLink('https://www.ridibooks.com', P)?.key).toBe('a')
+    expect(platformForLink('m.example.com:8080/x?y', P)?.key).toBe('b')
+    expect(platformForLink('https://notexample.com', P)).toBeNull()
+    expect(platformForLink('', P)).toBeNull()
+  })
+})
+

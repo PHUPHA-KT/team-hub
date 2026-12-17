@@ -114,3 +114,10 @@ export function normalizeHost(raw: string): string {
   v = (v.split(/[/?#]/)[0] ?? '').split(':')[0] ?? ''
   return v.replace(/^www\./, '').trim()
 }
+
+/** Mirrors the DB story_platform(): the first platform (by sort) whose host matches the link's host or a subdomain of it. */
+export function platformForLink(link: string, platforms: CoinPlatform[]): CoinPlatform | null {
+  const host = normalizeHost(link)
+  if (!host) return null
+  return [...platforms].sort((a, b) => a.sort - b.sort).find((p) => p.host !== '' && (host === p.host || host.endsWith(`.${p.host}`))) ?? null
+}

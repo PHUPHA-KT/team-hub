@@ -16,6 +16,7 @@ vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 const prefsState = { prefs: { theme: 'dark', viewTeamId: 't1' as string | null, autoToday: false }, isLoaded: true, setPrefs: vi.fn() }
 vi.mock('@/features/shell/usePrefs', () => ({ usePrefs: () => prefsState }))
 vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => ({ data: [team1] }) }))
+vi.mock('@/features/money/api', () => ({ addCoinUse: vi.fn(), useCoinPlatforms: () => ({ data: [] }) }))
 vi.mock('@/features/admin/people/api', () => ({
   usePeople: () => ({
     data: [
