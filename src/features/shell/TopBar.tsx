@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { usePrefs } from './usePrefs'
 import { BackupChip } from './BackupChip'
 
-export function TopBar({ me }: { me: Me }) {
+export function TopBar({ me, onMenu }: { me: Me; onMenu?: () => void }) {
   const { prefs, setPrefs } = usePrefs()
   const navigate = useNavigate()
 
@@ -31,7 +31,8 @@ export function TopBar({ me }: { me: Me }) {
   const light = prefs.theme === 'light'
 
   return (
-    <header className="flex items-center gap-3 border-b border-border bg-background px-4 py-2">
+    <header className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-2 py-2 sm:gap-3 sm:px-4">
+      <button type="button" aria-label="เปิดเมนู" className="rounded-sm px-2 text-xl leading-none md:hidden" onClick={onMenu}>☰</button>
       <select
         aria-label="ทีม"
         className="h-8 rounded-sm border border-input bg-card px-2 text-sm"
@@ -44,7 +45,7 @@ export function TopBar({ me }: { me: Me }) {
         ))}
       </select>
       <Input
-        className="max-w-sm"
+        className="order-last w-full sm:order-none sm:w-auto sm:max-w-sm"
         placeholder="ค้นหารหัส / ชื่อเรื่อง…"
         aria-label="ค้นหา"
         onKeyDown={(e) => {
@@ -55,7 +56,7 @@ export function TopBar({ me }: { me: Me }) {
           e.currentTarget.value = ''
         }}
       />
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <BackupChip />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
