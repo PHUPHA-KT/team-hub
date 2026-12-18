@@ -59,7 +59,7 @@ const item = (key: NavKey, icon: string, text: string, path: string, group: NavI
 const WORK: NavItem[] = [
   item('today', '🏠', 'วันนี้ของฉัน', '/', 'work'),
   item('recurring', '📋', 'งานประจำ', '/recurring', 'work'),
-  item('calendar', '🗓', 'ปฏิทิน', '/calendar', 'work'),
+  item('calendar', '🗓', 'ตารางงาน', '/calendar', 'work'),
   item('new', '✨', 'เรื่องเปิดใหม่', '/new', 'work'),
   item('schedule', '⏳', 'กำหนดการเปิดเรื่อง', '/schedule', 'work'),
   item('all', '🔎', 'ทุกเรื่อง', '/all', 'work'),

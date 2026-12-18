@@ -359,7 +359,7 @@ function CalendarView({ me }: { me: Me }) {
     <div className="grid gap-4" ref={rootRef}>
       <div className="flex flex-wrap items-center gap-2">
         {me.person && (
-          <div role="group" aria-label="มุมมองปฏิทิน" className="inline-flex w-fit rounded-lg border border-border p-0.5 text-sm">
+          <div role="group" aria-label="มุมมองตารางงาน" className="inline-flex w-fit rounded-lg border border-border p-0.5 text-sm">
             {([['team', 'ทั้งทีม'], ['mine', 'ของฉัน']] as const).map(([m, label]) => (
               <button
                 key={m}

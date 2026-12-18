@@ -14,11 +14,11 @@ export function weekRangeLabel(now: Date = new Date()): string {
 }
 
 export function exportHeader(opts: { teamName?: string | null; personName?: string | null; now?: Date }): string {
-  const head = `ปฏิทินงาน · ${opts.teamName || 'ทุกทีม'} · สัปดาห์ ${weekRangeLabel(opts.now)}`
+  const head = `ตารางงาน · ${opts.teamName || 'ทุกทีม'} · สัปดาห์ ${weekRangeLabel(opts.now)}`
   return opts.personName ? `${head} · ${opts.personName}` : head
 }
 
 export function exportFileName(kind: ExportKind, personName?: string | null, now: Date = new Date()): string {
   const who = kind === 'mine' ? (personName ?? '').replace(/[\\/:*?"<>|]/g, '').trim() || 'ของฉัน' : 'ทีม'
-  return `ปฏิทิน-${who}-${workDay(now).ymd}.png`
+  return `ตารางงาน-${who}-${workDay(now).ymd}.png`
 }

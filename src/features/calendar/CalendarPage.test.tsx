@@ -312,8 +312,8 @@ describe('export as image', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'ทั้งทีม' }))
     await waitFor(() => expect(saveNodeAsPng).toHaveBeenCalledTimes(1))
     const [node, filename] = saveNodeAsPng.mock.calls[0] as [HTMLElement, string]
-    expect(filename).toBe('ปฏิทิน-ทีม-2026-12-14.png')
-    expect(node.textContent).toContain('ปฏิทินงาน · ทุกทีม · สัปดาห์ 14/12–20/12')
+    expect(filename).toBe('ตารางงาน-ทีม-2026-12-14.png')
+    expect(node.textContent).toContain('ตารางงาน · ทุกทีม · สัปดาห์ 14/12–20/12')
     expect(node.textContent).toContain('7-1-เรื่องแรก')
     expect(node.textContent).toContain('รวม')
     expect(node.querySelector('[data-chip-id]')).toBeNull()
@@ -328,8 +328,8 @@ describe('export as image', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'เฉพาะของฉัน' }))
     await waitFor(() => expect(saveNodeAsPng).toHaveBeenCalledTimes(1))
     const [node, filename] = saveNodeAsPng.mock.calls[0] as [HTMLElement, string]
-    expect(filename).toBe('ปฏิทิน-สมชาย-2026-12-14.png')
-    expect(node.textContent).toContain('ปฏิทินงาน · ทุกทีม · สัปดาห์ 14/12–20/12 · สมชาย')
+    expect(filename).toBe('ตารางงาน-สมชาย-2026-12-14.png')
+    expect(node.textContent).toContain('ตารางงาน · ทุกทีม · สัปดาห์ 14/12–20/12 · สมชาย')
     expect(node.textContent).toContain('วันนี้')
   })
 
