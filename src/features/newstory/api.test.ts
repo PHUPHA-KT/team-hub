@@ -126,23 +126,23 @@ describe('newstory mutations', () => {
 
   test('newStoryFromSchedule passes p_new in snake_case', async () => {
     state.rpc = { data: 'n7', error: null }
-    const id = await newStoryFromSchedule('sc1', { teamId: 't1', code: 'c', link: 'l', gdrive: '', days: ['พุธ'], monthDates: [] })
+    const id = await newStoryFromSchedule('sc1', { teamId: 't1', code: 'c', link: 'l', gdrive: '', dlLink: 'd', days: ['พุธ'], monthDates: [] })
     expect(id).toBe('n7')
     expect(rpcCalls[0]).toEqual({
       name: 'new_story_from_schedule',
-      args: { p_schedule: 'sc1', p_new: { team_id: 't1', code: 'c', link: 'l', gdrive: '', days: ['พุธ'], month_dates: [] } },
+      args: { p_schedule: 'sc1', p_new: { team_id: 't1', code: 'c', link: 'l', gdrive: '', dl_link: 'd', days: ['พุธ'], month_dates: [] } },
     })
   })
 
   test('createNewStory maps a 23505 to the Thai duplicate message', async () => {
     state.single = { data: null, error: { message: 'duplicate key', code: '23505' } }
-    expect(await createNewStory({ teamId: 't1', code: 'x', link: '', gdrive: '', days: [], monthDates: [] })).toBeNull()
+    expect(await createNewStory({ teamId: 't1', code: 'x', link: '', gdrive: '', dlLink: '', days: [], monthDates: [] })).toBeNull()
     expect(toastError).toHaveBeenCalledWith('รหัสนี้มีอยู่แล้ว')
   })
 
   test('create/update/delete/promote new story invalidate schedule (serials)', async () => {
     const spy = vi.spyOn(queryClient, 'invalidateQueries')
-    await createNewStory({ teamId: 't1', code: 'x', link: '', gdrive: '', days: [], monthDates: [] })
+    await createNewStory({ teamId: 't1', code: 'x', link: '', gdrive: '', dlLink: '', days: [], monthDates: [] })
     await updateNewStory('n1', { code: 'y' })
     await deleteNewStory('n1')
     state.rpc = { data: 's9', error: null }
@@ -163,10 +163,10 @@ describe('newstory mutations', () => {
   })
 
   test('createNewStory returns the id and inserts snake_case', async () => {
-    expect(await createNewStory({ teamId: 't1', code: 'x', link: 'l', gdrive: 'g', days: ['จันทร์'], monthDates: [2] })).toBe('n1')
+    expect(await createNewStory({ teamId: 't1', code: 'x', link: 'l', gdrive: 'g', dlLink: 'd', days: ['จันทร์'], monthDates: [2] })).toBe('n1')
     expect(writes[0]).toEqual({
       table: 'new_stories', op: 'insert',
-      payload: { team_id: 't1', code: 'x', link: 'l', gdrive: 'g', days: ['จันทร์'], month_dates: [2] },
+      payload: { team_id: 't1', code: 'x', link: 'l', gdrive: 'g', dl_link: 'd', days: ['จันทร์'], month_dates: [2] },
     })
   })
 

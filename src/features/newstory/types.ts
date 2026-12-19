@@ -18,6 +18,8 @@ export interface NewStory {
   code: string
   link: string
   gdrive: string
+  /** Download link for the story's files (file host); '' when none. */
+  dlLink: string
   days: DayName[]
   monthDates: number[]
   split: NewStorySplit | null
@@ -33,7 +35,7 @@ export interface NewStory {
   ticks: Record<string, string>
 }
 
-export type NewStoryInput = Pick<NewStory, 'teamId' | 'code' | 'link' | 'gdrive' | 'days' | 'monthDates'>
+export type NewStoryInput = Pick<NewStory, 'teamId' | 'code' | 'link' | 'gdrive' | 'dlLink' | 'days' | 'monthDates'>
 
 export interface ScheduleEntry {
   id: string

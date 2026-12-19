@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"new_stories": {
                   Row: {
-                    "chain_id": string,"code": string,"code_keys": (string)[] | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"done_at": string | null,"from_schedule_id": string | null,"gdrive": string,"id": string,"legacy_id": string | null,"link": string,"month_dates": (number)[],"promoted_story_id": string | null,"split": Json | null,"team_id": string,"updated_at": string | null
+                    "chain_id": string,"code": string,"code_keys": (string)[] | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"dl_link": string,"done_at": string | null,"from_schedule_id": string | null,"gdrive": string,"id": string,"legacy_id": string | null,"link": string,"month_dates": (number)[],"promoted_story_id": string | null,"split": Json | null,"team_id": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id": string,"updated_at"?: string | null
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dl_link"?: string,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id": string,"updated_at"?: string | null
                   }
                   Update: {
-                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id"?: string,"updated_at"?: string | null
+                    "chain_id"?: string,"code"?: string,"code_keys"?: never,"created_at"?: string | null,"created_by"?: string | null,"days"?: (string)[],"deleted_at"?: string | null,"dl_link"?: string,"done_at"?: string | null,"from_schedule_id"?: string | null,"gdrive"?: string,"id"?: string,"legacy_id"?: string | null,"link"?: string,"month_dates"?: (number)[],"promoted_story_id"?: string | null,"split"?: Json | null,"team_id"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     {

@@ -28,7 +28,7 @@ const toStatus = (s: string): ScheduleStatus => (STATUSES as string[]).includes(
 // ── Reads ───────────────────────────────────────────────────────────────────
 
 interface NewStoryRow {
-  id: string; team_id: string; code: string; link: string; gdrive: string; days: string[]; month_dates: number[]
+  id: string; team_id: string; code: string; link: string; gdrive: string; dl_link: string; days: string[]; month_dates: number[]
   split: { from: number; to: number; order: string[]; mode?: string | null; at: string; by: string } | null
   promoted_story_id: string | null; from_schedule_id: string | null; done_at: string | null
   created_at: string | null; deleted_at: string | null; chain_id: string
@@ -37,7 +37,7 @@ interface NewStoryRow {
 }
 
 const NEW_COLS =
-  'id, team_id, code, link, gdrive, days, month_dates, split, promoted_story_id, from_schedule_id, done_at, created_at, deleted_at, chain_id, new_story_ticks(person_id, ticked_at), promoted:stories!promoted_story_id(code, deleted_at)'
+  'id, team_id, code, link, gdrive, dl_link, days, month_dates, split, promoted_story_id, from_schedule_id, done_at, created_at, deleted_at, chain_id, new_story_ticks(person_id, ticked_at), promoted:stories!promoted_story_id(code, deleted_at)'
 
 function mapNewStory(r: NewStoryRow): NewStory {
   const alive = r.promoted_story_id !== null && r.promoted !== null && r.promoted.deleted_at === null
@@ -52,6 +52,7 @@ function mapNewStory(r: NewStoryRow): NewStory {
     code: r.code,
     link: r.link,
     gdrive: r.gdrive,
+    dlLink: r.dl_link ?? '',
     days: r.days as DayName[],
     monthDates: r.month_dates,
     split,
@@ -248,7 +249,7 @@ async function insertId(table: 'new_stories' | 'schedule_entries', row: Record<s
 
 function newStoryColumns(p: Partial<NewStoryInput>): Record<string, unknown> {
   const m: [keyof NewStoryInput, string][] = [
-    ['teamId', 'team_id'], ['code', 'code'], ['link', 'link'], ['gdrive', 'gdrive'], ['days', 'days'], ['monthDates', 'month_dates'],
+    ['teamId', 'team_id'], ['code', 'code'], ['link', 'link'], ['gdrive', 'gdrive'], ['dlLink', 'dl_link'], ['days', 'days'], ['monthDates', 'month_dates'],
   ]
   const out: Record<string, unknown> = {}
   for (const [k, col] of m) if (p[k] !== undefined) out[col] = p[k]

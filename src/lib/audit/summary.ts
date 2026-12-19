@@ -21,7 +21,7 @@ export type Names = Record<string, string>
 
 export const FIELD_LABEL: Record<string, string> = {
   code: 'รหัส', name: 'ชื่อ', orig_name: 'ชื่อต้นฉบับ', person_id: 'คนทำ', team_id: 'ทีม', days: 'วัน', month_dates: 'วันที่ของเดือน',
-  link: 'link', gdrive: 'drive', last_ep: 'ตอนล่าสุด', coins_per_ep: 'เหรียญต่อตอน',
+  link: 'link', gdrive: 'drive', dl_link: 'ลิงก์โหลด', last_ep: 'ตอนล่าสุด', coins_per_ep: 'เหรียญต่อตอน',
   platform: 'แพลตฟอร์ม', amount: 'จำนวนเงิน', note: 'หมายเหตุ', date: 'วันที่', month: 'เดือน', coins: 'เหรียญ', reimbursed: 'เบิกคืนแล้ว',
   status: 'สถานะ', role: 'บทบาท', user_id: 'บัญชี', ticked_at: 'ติ๊กเมื่อ', new_story_id: 'เรื่องใหม่', story_id: 'เรื่อง',
   deleted_at: 'ลบเมื่อ', done_at: 'เสร็จเมื่อ', open_date: 'วันเปิด', first_date: 'วันแรก',

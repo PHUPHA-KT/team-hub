@@ -13,7 +13,7 @@ export const team1: Team = {
 }
 
 export const card = (o: Partial<NewStory> & Pick<NewStory, 'id' | 'code'>): NewStory => ({
-  teamId: 't1', link: '', gdrive: '', days: [], monthDates: [], split: null, promotedStoryId: null, promotedCode: null,
+  teamId: 't1', link: '', gdrive: '', dlLink: '', days: [], monthDates: [], split: null, promotedStoryId: null, promotedCode: null,
   fromScheduleId: null, doneAt: null, createdAt: '2026-12-10T05:00:00.000Z', deletedAt: null, chainId: `ch-${o.id}`, ticks: {}, ...o,
 })
 

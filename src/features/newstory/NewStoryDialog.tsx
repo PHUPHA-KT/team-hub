@@ -56,6 +56,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
   const [code, setCode] = useState(seed?.code ?? '')
   const [link, setLink] = useState(seed?.link ?? '')
   const [gdrive, setGdrive] = useState(seed?.gdrive ?? '')
+  const [dlLink, setDlLink] = useState(seed?.dlLink ?? '')
   const [days, setDays] = useState<DayName[]>(seed?.days ?? [])
   const [dates, setDates] = useState(seed?.monthDates?.join(', ') ?? '')
   const [busy, setBusy] = useState(false)
@@ -86,7 +87,7 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
     }
     const picked = DAY_ORDER.filter((d) => days.includes(d))
     const input: NewStoryInput = {
-      teamId, code: trimmed, link: link.trim(), gdrive: gdrive.trim(), monthDates,
+      teamId, code: trimmed, link: link.trim(), gdrive: gdrive.trim(), dlLink: dlLink.trim(), monthDates,
       days: picked.length > 0 ? picked : ['ไม่ระบุวัน'],
     }
     setBusy(true)
@@ -142,6 +143,9 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
             </Field>
             <Field id="nd-drive" label="ลิงก์ Google Drive (ไม่บังคับ)">
               <Input id="nd-drive" value={gdrive} placeholder="https://drive.google.com/..." onChange={(e) => setGdrive(e.target.value)} />
+            </Field>
+            <Field id="nd-dl" label="ลิงก์โหลดไฟล์ (ไม่บังคับ)">
+              <Input id="nd-dl" value={dlLink} placeholder="https://" onChange={(e) => setDlLink(e.target.value)} />
             </Field>
             <fieldset className="grid gap-1.5">
               <legend className="text-sm font-medium">วันที่ลง (ไม่บังคับ — ใช้ตอนย้ายเข้างานประจำ)</legend>

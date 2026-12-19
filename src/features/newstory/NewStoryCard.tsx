@@ -58,6 +58,7 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
         {daysPill}
         {card.link && <a className={linkCls} href={safeUrl(card.link)} target="_blank" rel="noopener noreferrer">🔗 ลิงก์</a>}
         {card.gdrive && <a className={linkCls} href={safeUrl(card.gdrive)} target="_blank" rel="noopener noreferrer">📁 Drive</a>}
+        {card.dlLink && <a className={linkCls} href={safeUrl(card.dlLink)} target="_blank" rel="noopener noreferrer">⬇ ลิงก์โหลด</a>}
         <span className={cn('ml-auto rounded-full px-2 py-0.5 text-xs', BADGE[g].cls)}>
           {g === 'progress' ? `กำลังทำ ${p.done}/${p.total}` : BADGE[g].text}
         </span>

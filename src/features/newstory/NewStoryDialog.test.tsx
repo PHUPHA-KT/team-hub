@@ -75,7 +75,7 @@ describe('NewStoryDialog', () => {
     open({ onClose })
     await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), ' 18-29 ')
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
-    expect(api.createNewStory).toHaveBeenCalledWith({ teamId: 't1', code: '18-29', link: '', gdrive: '', days: ['ไม่ระบุวัน'], monthDates: [] })
+    expect(api.createNewStory).toHaveBeenCalledWith({ teamId: 't1', code: '18-29', link: '', gdrive: '', dlLink: '', days: ['ไม่ระบุวัน'], monthDates: [] })
     expect(onClose).toHaveBeenCalled()
   })
 
@@ -130,6 +130,14 @@ describe('NewStoryDialog', () => {
     unmount()
     open({ card: { id: 'c1', teamId: 't1', code: '18-27', link: '', gdrive: '', days: [], monthDates: [], chainId: 'x' } as never })
     expect(screen.queryByLabelText('ทีม')).not.toBeInTheDocument()
+  })
+
+  test('saves the download link', async () => {
+    open()
+    await userEvent.type(screen.getByLabelText('รหัส/ชื่อเรื่อง'), '18-29')
+    await userEvent.type(screen.getByLabelText('ลิงก์โหลดไฟล์ (ไม่บังคับ)'), ' https://files.example/x ')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createNewStory).toHaveBeenCalledWith(expect.objectContaining({ dlLink: 'https://files.example/x' }))
   })
 
   describe('bought episodes', () => {
