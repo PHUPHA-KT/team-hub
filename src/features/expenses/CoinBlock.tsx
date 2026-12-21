@@ -165,7 +165,8 @@ export function CoinBlock({ month }: { month: string }) {
                       <td className="px-2 py-1 text-right">{fmtNum(u.coins)}</td>
                       <td className="px-2 py-1">{u.byName || '—'}</td>
                       <td className="px-2 py-1">
-                        {canRestoreTeamRow(me, u.teamId) && (
+                        {/* Auto rows (from finishing a backlog episode) follow the backlog and never reach the trash. */}
+                        {!u.backlogEpId && canRestoreTeamRow(me, u.teamId) && (
                           <Button type="button" size="sm" variant="ghost" title="ลบรายการนี้ (บันทึกผิด)" aria-label="ลบรายการนี้" onClick={() => void remove(u)}>✕</Button>
                         )}
                       </td>

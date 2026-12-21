@@ -7,6 +7,7 @@ import { useConfirm } from '@/features/work/components/ConfirmDialog'
 import { usePrompt } from '@/features/work/components/PromptDialog'
 import type { DayLink, DayName } from '@/features/work/types'
 import { DAY_PILL } from '@/lib/work/colors'
+import { canDeleteArchive } from '@/lib/permissions'
 import { linkHostLabel, safeUrl } from '@/lib/work/stories'
 import { WEEKDAYS } from '@/lib/work/time'
 import { ArchiveDialog } from './ArchiveDialog'
@@ -142,7 +143,7 @@ export function DayLinksBar({ me }: { me: Me }) {
           <Button type="button" variant="outline" size="sm" onClick={() => setShowArchive(true)}>📚 คลังย้อนหลัง ({archive.length})</Button>
         )}
       </div>
-      {showArchive && <ArchiveDialog canDelete={canEdit} onClose={() => setShowArchive(false)} />}
+      {showArchive && <ArchiveDialog canDelete={canDeleteArchive(me)} onClose={() => setShowArchive(false)} />}
     </div>
   )
 }

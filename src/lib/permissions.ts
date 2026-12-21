@@ -42,6 +42,10 @@ export function canSeeHistory(me: Me): boolean {
 export function canSeeReports(me: Me): boolean {
   return me.isAdmin || me.isBackup || leadOfAny(me)
 }
+/** Mirrors the day_links_archive delete policy: admin or any team lead; backup never writes. */
+export function canDeleteArchive(me: Me): boolean {
+  return !me.isBackup && (me.isAdmin || leadOfAny(me))
+}
 export function canSeeBackOffice(me: Me): boolean {
   return me.isAdmin || leadOfAny(me)
 }

@@ -44,7 +44,10 @@ export function ExpenseDialog({ expense, onClose }: { expense: Expense | null; o
     const amt = Number(amount)
     if (!Number.isFinite(amt) || amt <= 0) return void toast.error('กรุณาใส่จำนวนเงินที่ถูกต้อง')
     const c = coins.trim() === '' ? null : Number(coins)
-    const input = { platform: name, amount: amt, date: date || null, note: note.trim(), coins: c !== null && Number.isFinite(c) && c > 0 ? c : null }
+    // Coins only count in the coin stats when they are positive and the platform is a known one.
+    if (c !== null && !(Number.isFinite(c) && c > 0)) return void toast.error('จำนวนเหรียญต้องมากกว่า 0 (หรือเว้นว่าง)')
+    if (c !== null && !key) return void toast.error('ใส่จำนวนเหรียญแล้วต้องเลือกแพลตฟอร์มจากรายการ')
+    const input = { platform: name, amount: amt, date: date || null, note: note.trim(), coins: c }
     setBusy(true)
     try {
       const ok = expense ? await updateExpense(expense.id, input) : await createExpense(input)

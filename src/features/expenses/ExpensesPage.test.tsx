@@ -164,6 +164,27 @@ describe('ExpensesPage', () => {
     expect(api.createExpense).not.toHaveBeenCalled()
   })
 
+  test('coins must be positive and need a known platform', async () => {
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '+ เพิ่มค่าใช้จ่าย' }))
+    const plat = screen.getByLabelText('แพลตฟอร์ม')
+    await userEvent.type(plat, 'ท็อปทูน')
+    await userEvent.type(screen.getByLabelText(/จำนวนเงิน/), '175')
+    const coins = screen.getByLabelText(/จำนวนเหรียญที่ได้/)
+    await userEvent.type(coins, '-5000')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(toast.error).toHaveBeenCalledWith('จำนวนเหรียญต้องมากกว่า 0 (หรือเว้นว่าง)')
+    await userEvent.clear(coins)
+    await userEvent.type(coins, '5000')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(toast.error).toHaveBeenCalledWith('ใส่จำนวนเหรียญแล้วต้องเลือกแพลตฟอร์มจากรายการ')
+    expect(api.createExpense).not.toHaveBeenCalled()
+    await userEvent.clear(plat)
+    await userEvent.type(plat, 'ridi')
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    expect(api.createExpense).toHaveBeenCalledWith(expect.objectContaining({ platform: 'ridi', coins: 5000 }))
+  })
+
   test('saving a new expense', async () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: '+ เพิ่มค่าใช้จ่าย' }))

@@ -173,8 +173,10 @@ describe('DayLinksBar', () => {
 })
 
 describe('ArchiveDialog', () => {
-  async function openArchive() {
-    const user = setup()
+  const lead: Me = { ...me, teams: [{ teamId: 't1', teamName: 'ทีม1', sort: 1, role: 'lead' }] }
+
+  async function openArchive(who: Me = lead) {
+    const user = setup(who)
     await openBar(user)
     await user.click(screen.getByRole('button', { name: '📚 คลังย้อนหลัง (2)' }))
     return user
@@ -212,5 +214,10 @@ describe('ArchiveDialog', () => {
     await user.click(screen.getByRole('button', { name: 'ตกลง' }))
     await vi.waitFor(() => expect(api.deleteArchive).toHaveBeenCalledWith('a2'))
     expect(screen.getByText('📚 คลังลิงก์โหลดย้อนหลัง')).toBeInTheDocument()
+  })
+
+  test('members do not get the delete button (leads and admin only)', async () => {
+    await openArchive(me)
+    expect(screen.queryByTitle('ลบชุดนี้จากคลัง')).not.toBeInTheDocument()
   })
 })

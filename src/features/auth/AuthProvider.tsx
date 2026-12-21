@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { queryClient } from '@/lib/queryClient'
 
 export interface SessionState {
   session: Session | null
@@ -19,7 +20,13 @@ export function AuthProvider({ children, initial }: { children: ReactNode; initi
     supabase.auth.getSession().then(({ data }) => {
       if (active) setState({ session: data.session, loading: false })
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    // Most query keys are not per-user, so drop every cached query when the user changes.
+    // Otherwise the next person to sign in on a shared PC briefly sees the previous user's data.
+    let lastUser: string | null | undefined
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const user = session?.user.id ?? null
+      if (event === 'SIGNED_OUT' || (lastUser !== undefined && user !== lastUser)) queryClient.clear()
+      lastUser = user
       setState({ session, loading: false })
     })
     return () => {

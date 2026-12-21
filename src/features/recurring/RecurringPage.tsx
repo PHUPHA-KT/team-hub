@@ -139,7 +139,7 @@ function RecurringView({ me, onAddStory, onOpenBacklog, onOpenMenu, renderExtra 
       lastAutoDay.current = today
       setDayFilterState(today)
       resetPending()
-      toast.success('เปิดเว็บแล้วจะกรองมาที่วันนี้อัตโนมัติ (เปลี่ยนวันตอน 2 ทุ่ม)')
+      toast.success('เปิดเว็บแล้วจะกรองมาที่วันนี้อัตโนมัติ (เปลี่ยนวันตอน 1 ทุ่ม)')
     } else {
       lastAutoDay.current = null
       toast.success('ปิดการกรองวันนี้อัตโนมัติแล้ว')

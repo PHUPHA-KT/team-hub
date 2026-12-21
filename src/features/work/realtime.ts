@@ -4,9 +4,9 @@ import { queryClient } from '@/lib/queryClient'
 
 /** table -> query-key prefix(es) to invalidate. Usage rows are created and refunded by backlog changes, so backlog_episodes also refreshes coinUsage. Backlog rows are embedded in the stories query; a card's promoted state comes from stories; serials (under 'schedule') read codes from both. */
 export const REALTIME_TABLES: Record<string, string | string[]> = {
-  stories: ['stories', 'newStories', 'schedule'],
-  story_status: 'story_status',
-  backlog_episodes: ['stories', 'coinUsage'],
+  stories: ['stories', 'newStories', 'schedule', 'reports'],
+  story_status: ['story_status', 'reports'],
+  backlog_episodes: ['stories', 'coinUsage', 'reports'],
   day_links: 'day_links',
   day_links_archive: 'day_links_archive',
   schedule_entries: 'schedule',
@@ -14,8 +14,8 @@ export const REALTIME_TABLES: Record<string, string | string[]> = {
   new_story_ticks: 'newStories',
   team_notes: 'teamNotes',
   expenses: 'expenses',
-  coin_usage: 'coinUsage',
-  income: 'income',
+  coin_usage: ['coinUsage', 'reports'],
+  income: ['income', 'reports'],
   coin_platforms: 'coinPlatforms',
 }
 

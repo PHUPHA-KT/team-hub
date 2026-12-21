@@ -190,8 +190,12 @@ const STORY_WRITE_KEYS = ['stories', 'newStories', 'schedule'] as const
 const LEAD_ONLY = 'เฉพาะหัวหน้าทีม'
 export const NO_RIGHTS = 'ไม่มีสิทธิ์'
 
+/** Query keys whose data the reports page also reads; writing any of them makes ['reports'] stale. */
+const REPORT_SOURCES = new Set(['stories', 'story_status', 'coinUsage', 'income'])
+
 export async function inv(...keys: string[]): Promise<void> {
-  await Promise.all(keys.map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
+  const all = keys.some((k) => REPORT_SOURCES.has(k)) ? [...keys, 'reports'] : keys
+  await Promise.all(all.map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
 }
 
 async function call<N extends keyof Fns>(name: N, args: Fns[N]['Args']): Promise<{ data: Fns[N]['Returns'] | null; error: PgError | null }> {
@@ -225,7 +229,11 @@ export async function setStatus(storyId: string, key: string, status: Status): P
   queryClient.setQueriesData<StatusMap>(filter, (old) => (old ? patchStatusMap(old, storyId, key, status) : old))
   const { error } = await call('set_story_status', { p_story: storyId, p_key: key, p_status: status })
   if (error) {
-    for (const [k, data] of before) queryClient.setQueryData(k, data)
+    // Undo only this cell, so other ticks made while this call was in flight survive.
+    for (const [k, data] of before) {
+      const prev = (data?.[storyId]?.[key] ?? 'pending') as Status
+      queryClient.setQueryData<StatusMap>(k, (cur) => (cur ? patchStatusMap(cur, storyId, key, prev) : cur))
+    }
     return fail(error)
   }
   void inv('story_status')

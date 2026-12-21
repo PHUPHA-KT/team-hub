@@ -58,7 +58,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import {
-  addBacklog, createStory, deleteArchive, deleteDayLink, deleteStory, moveDayLink, reassignStory, setStatus, setStoryLinks, updateDayLink, updateStory,
+  addBacklog, createStory, inv, deleteArchive, deleteDayLink, deleteStory, moveDayLink, reassignStory, setStatus, setStoryLinks, updateDayLink, updateStory,
   useStatuses, type StoryInput,
 } from './api'
 import { weekStart, workDay } from '@/lib/work/time'
@@ -116,6 +116,34 @@ describe('work api', () => {
     expect(await setStatus('s1', 'จันทร์', 'pending')).toBe(false)
     expect(queryClient.getQueryData(key)).toEqual({ s1: { จันทร์: 'done' } })
     queryClient.removeQueries({ queryKey: key })
+  })
+
+  test('a refused setStatus keeps other cells changed meanwhile', async () => {
+    const key = ['story_status', 'w-test']
+    queryClient.setQueryData(key, { s1: { จันทร์: 'done' } })
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const rpcSpy = vi.spyOn(await import('@/lib/supabase').then((m) => m.supabase), 'rpc').mockImplementationOnce(
+      () => gate.then(() => ({ data: null, error: { message: 'ไม่มีสิทธิ์ในทีมนี้' } })) as never,
+    )
+    const first = setStatus('s1', 'จันทร์', 'pending')
+    await waitFor(() => expect(queryClient.getQueryData(key)).toEqual({ s1: {} }))
+    // Another tick lands while the first call is still in flight.
+    queryClient.setQueryData(key, { s1: {}, s2: { พุธ: 'done' } })
+    release()
+    expect(await first).toBe(false)
+    expect(queryClient.getQueryData(key)).toEqual({ s1: { จันทร์: 'done' }, s2: { พุธ: 'done' } })
+    rpcSpy.mockRestore()
+    queryClient.removeQueries({ queryKey: key })
+  })
+
+  test('writes to report sources also invalidate reports', async () => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    await inv('income')
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['reports'] })
+    spy.mockClear()
+    await inv('day_links')
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['reports'] })
   })
 
   test('setStatus toasts the server message on error', async () => {

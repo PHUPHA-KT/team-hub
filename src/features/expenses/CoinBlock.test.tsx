@@ -132,6 +132,13 @@ describe('CoinBlock', () => {
     expect(screen.queryAllByTitle('ลบรายการนี้ (บันทึกผิด)')).toHaveLength(0)
   })
 
+  test('auto rows from finished backlog episodes cannot be deleted here', async () => {
+    state.usage = [...state.usage, use({ id: 'd', coins: 50, storyId: 's1', eps: ['14'], backlogEpId: 'ep14' })]
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (4)' }))
+    expect(screen.getAllByTitle('ลบรายการนี้ (บันทึกผิด)')).toHaveLength(3)
+  })
+
   test('admin sees delete on every row', async () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (3)' }))
