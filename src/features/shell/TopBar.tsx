@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { byTeamOrder } from '@/lib/teamOrder'
 import type { Me } from '@/features/auth/useMe'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ export function TopBar({ me, onMenu }: { me: Me; onMenu?: () => void }) {
     queryFn: async () => {
       const { data, error } = await supabase.from('teams').select('id, name, sort').is('deleted_at', null).order('sort')
       if (error) throw error
-      return data
+      return data.sort(byTeamOrder)
     },
   })
 

@@ -1,5 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { byTeamOrder } from '@/lib/teamOrder'
 import { useSession } from '@/features/auth/AuthProvider'
 import { toRole, type Role } from '@/lib/roles'
 
@@ -45,7 +46,7 @@ export function useMe(): UseQueryResult<Me> {
           if (!t || t.deleted_at) return []
           return [{ teamId: tm.team_id, teamName: t.name, sort: t.sort, role: toRole(tm.role) }]
         })
-        .sort((a, b) => a.sort - b.sort)
+        .sort((a, b) => byTeamOrder({ sort: a.sort, name: a.teamName }, { sort: b.sort, name: b.teamName }))
 
       return {
         userId: uid,

@@ -1,3 +1,4 @@
+import { byTeamOrder } from '@/lib/teamOrder'
 import { supabase } from '@/lib/supabase'
 import { bangkokDayStartUtc, pair, TYPE_TABLES, type AuditRow, type HistoryType, type Names } from '@/lib/audit/summary'
 
@@ -91,7 +92,7 @@ export async function fetchActorOptions(): Promise<{ userId: string; name: strin
 }
 
 export async function fetchTeamOptions(): Promise<{ id: string; name: string }[]> {
-  const { data, error } = await supabase.from('teams').select('id, name').is('deleted_at', null).order('sort')
+  const { data, error } = await supabase.from('teams').select('id, name, sort').is('deleted_at', null).order('sort')
   if (error) throw error
-  return (data ?? []) as { id: string; name: string }[]
+  return ((data ?? []) as { id: string; name: string; sort: number }[]).sort(byTeamOrder)
 }

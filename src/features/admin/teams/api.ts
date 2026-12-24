@@ -2,6 +2,7 @@ import { queryOptions, useQuery, type UseQueryResult } from '@tanstack/react-que
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { queryClient } from '@/lib/queryClient'
+import { byTeamOrder } from '@/lib/teamOrder'
 
 export interface TeamMember {
   personId: string
@@ -51,7 +52,7 @@ export const teamsQueryOptions = queryOptions({
       .is('deleted_at', null)
       .order('sort')
     if (error) throw error
-    return ((data ?? []) as unknown as TeamRow[]).map((t) => {
+    return ((data ?? []) as unknown as TeamRow[]).sort(byTeamOrder).map((t) => {
       const live = t.team_members.flatMap((m) => {
         const p = Array.isArray(m.people) ? m.people[0] : m.people
         return !p || p.deleted_at ? [] : [{ personId: m.person_id, name: p.name, role: m.role }]
