@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTeams } from '@/features/admin/teams/api'
 import { useMe } from '@/features/auth/useMe'
-import { deleteCoinUse, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses } from '@/features/money/api'
+import { deleteCoinUse, restoreCoinUse, useCoinPlatforms, useCoinTotals, useCoinUsage, useExpenses } from '@/features/money/api'
 import type { CoinUse } from '@/features/money/types'
 import { useStories } from '@/features/work/api'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
@@ -49,6 +49,15 @@ export function CoinBlock({ month }: { month: string }) {
     const code = (u.storyId && codeOf.get(u.storyId)) || platLabel(u.platform)
     if (await confirm({ title: 'ลบรายการ', message: `ลบรายการใช้ ${fmtNum(u.coins)} เหรียญ (${code})?` })) {
       if (await deleteCoinUse(u.id)) toast.success('ลบแล้ว — กู้คืนได้ในถังขยะ')
+    }
+  }
+
+  /** Free episode charged by mistake: drops the automatic charge only, the episode stays in the backlog. */
+  async function waive(u: CoinUse) {
+    const what = [(u.storyId && codeOf.get(u.storyId)) || platLabel(u.platform), u.eps.join(', ')].filter(Boolean).join(' · ')
+    if (!(await confirm({ title: 'ไม่คิดเหรียญ', message: `คืน ${fmtNum(u.coins)} เหรียญของ ${what}? ตอนนี้ยังอยู่ในคิวงานเหมือนเดิม` }))) return
+    if (await deleteCoinUse(u.id)) {
+      toast.success('ไม่คิดเหรียญตอนนี้แล้ว', { duration: 10_000, action: { label: 'เลิกทำ', onClick: () => void restoreCoinUse(u.id) } })
     }
   }
 
@@ -165,7 +174,10 @@ export function CoinBlock({ month }: { month: string }) {
                       <td className="px-2 py-1 text-right">{fmtNum(u.coins)}</td>
                       <td className="px-2 py-1">{u.byName || '—'}</td>
                       <td className="px-2 py-1">
-                        {/* Auto rows (from finishing a backlog episode) follow the backlog and never reach the trash. */}
+                        {/* Auto rows (from adding a backlog episode) never reach the trash, so waiving one offers undo in the toast. */}
+                        {u.backlogEpId && canRestoreTeamRow(me, u.teamId) && (
+                          <Button type="button" size="sm" variant="ghost" title="ตอนฟรี — คืนเหรียญของตอนนี้" onClick={() => void waive(u)}>ไม่คิดเหรียญ</Button>
+                        )}
                         {!u.backlogEpId && canRestoreTeamRow(me, u.teamId) && (
                           <Button type="button" size="sm" variant="ghost" title="ลบรายการนี้ (บันทึกผิด)" aria-label="ลบรายการนี้" onClick={() => void remove(u)}>✕</Button>
                         )}

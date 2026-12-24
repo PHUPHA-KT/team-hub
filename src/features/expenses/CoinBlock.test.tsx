@@ -15,6 +15,7 @@ vi.mock('sonner', () => ({ toast }))
 const api = vi.hoisted(() => ({
   addCoinUse: vi.fn((..._a: unknown[]) => Promise.resolve(true)),
   deleteCoinUse: vi.fn((..._a: unknown[]) => Promise.resolve(true)),
+  restoreCoinUse: vi.fn((..._a: unknown[]) => Promise.resolve(true)),
 }))
 const state: { me: Me; usage: CoinUse[]; expenses: Expense[]; totals: Record<string, number> } = {
   me: undefined as never, usage: [], expenses: [], totals: {},
@@ -137,6 +138,28 @@ describe('CoinBlock', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (4)' }))
     expect(screen.getAllByTitle('ลบรายการนี้ (บันทึกผิด)')).toHaveLength(3)
+  })
+
+  test('ไม่คิดเหรียญ waives an auto row after confirming, and can be undone', async () => {
+    state.usage = [use({ id: 'd', coins: 300, storyId: 's1', eps: ['พิเศษ'], backlogEpId: 'ep14' }), use({ id: 'm', coins: 10 })]
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (2)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ไม่คิดเหรียญ' })) // the manual row has none
+    expect(api.deleteCoinUse).not.toHaveBeenCalled()
+    expect(screen.getByText('คืน 300 เหรียญของ A-12 · พิเศษ? ตอนนี้ยังอยู่ในคิวงานเหมือนเดิม')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ตกลง' }))
+    expect(api.deleteCoinUse).toHaveBeenCalledWith('d')
+    const opts = toast.success.mock.calls[0]![1] as { action: { onClick: () => void } }
+    opts.action.onClick()
+    expect(api.restoreCoinUse).toHaveBeenCalledWith('d')
+  })
+
+  test('ไม่คิดเหรียญ is hidden on teams the lead does not run', async () => {
+    state.me = meOf({ role: 'lead' }) // leads t1
+    state.usage = [use({ id: 'd', teamId: 't2', coins: 300, eps: ['1'], backlogEpId: 'ep1' })]
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: '▼ รายการใช้ (1)' }))
+    expect(screen.queryByRole('button', { name: 'ไม่คิดเหรียญ' })).not.toBeInTheDocument()
   })
 
   test('admin sees delete on every row', async () => {

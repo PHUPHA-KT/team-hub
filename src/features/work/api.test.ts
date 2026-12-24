@@ -158,6 +158,12 @@ describe('work api', () => {
     expect(rpcCalls[0]).toEqual({ name: 'add_backlog', args: { p_story: 's1', p_eps: ['1', '2', '3'] } })
   })
 
+  test('addBacklog sends p_free only for free episodes', async () => {
+    state.rpc = { data: 1, error: null }
+    await addBacklog('s1', ['พิเศษ'], true)
+    expect(rpcCalls[0]).toEqual({ name: 'add_backlog', args: { p_story: 's1', p_eps: ['พิเศษ'], p_free: true } })
+  })
+
   test('createStory maps unique violation to the Thai message', async () => {
     state.insert = { data: null, error: { message: 'duplicate key', code: '23505' } }
     expect(await createStory(input)).toBeNull()

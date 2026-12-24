@@ -50,7 +50,17 @@ describe('BacklogDialog', () => {
     const user = userEvent.setup()
     open()
     await user.type(screen.getByLabelText('เพิ่มตอนที่ค้าง'), '12 13, พิเศษ{Enter}')
-    expect(api.addBacklog).toHaveBeenCalledWith('s1', ['12', '13', 'พิเศษ'])
+    expect(api.addBacklog).toHaveBeenCalledWith('s1', ['12', '13', 'พิเศษ'], false)
+  })
+
+  test('ไม่คิดเหรียญ adds free episodes, then unticks itself', async () => {
+    const user = userEvent.setup()
+    open()
+    const box = screen.getByRole('checkbox', { name: 'ไม่คิดเหรียญ (ตอนฟรี)' })
+    await user.click(box)
+    await user.type(screen.getByLabelText('เพิ่มตอนที่ค้าง'), 'พิเศษ{Enter}')
+    expect(api.addBacklog).toHaveBeenCalledWith('s1', ['พิเศษ'], true)
+    expect(box).not.toBeChecked()
   })
 
   test('typing 0 toasts and makes no call', async () => {

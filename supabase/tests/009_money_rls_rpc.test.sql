@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(86);
+select plan(93);
 
 create function public.act_as(p_email text) returns void
 language plpgsql as $$
@@ -137,6 +137,27 @@ select public.missed_to_backlog('d3000000-0000-0000-0000-000000000002', 'จั�
 select act_none();
 select is((select count(*)::int from public.coin_usage where story_id = 'd3000000-0000-0000-0000-000000000002'
   and deleted_at is null), 2, 'missed_to_backlog records usage');
+
+-- free episodes are queued without a charge
+select act_as('member1@test.local');
+select is(public.add_backlog('d3000000-0000-0000-0000-000000000001', '{พิเศษ}', true), 1, 'free ep is added');
+select act_none();
+select is((select count(*)::int from public.backlog_episodes where story_id = 'd3000000-0000-0000-0000-000000000001'
+  and ep = 'พิเศษ' and deleted_at is null and done_at is null), 1, 'free ep is in the backlog');
+select is((select count(*)::int from public.coin_usage where story_id = 'd3000000-0000-0000-0000-000000000001'
+  and eps = '{พิเศษ}'), 0, 'free ep records no usage');
+select is(has_function_privilege('anon', 'public.add_backlog(uuid, text[], boolean)', 'execute'), false,
+  'anon cannot call add_backlog');
+
+-- a lead can waive an automatic charge later, and undo that; the episode itself stays queued
+select act_as('lead1@test.local');
+select is(public.rc($q$update public.coin_usage set deleted_at = now()
+  where story_id = 'd3000000-0000-0000-0000-000000000002' and eps = '{7}'$q$), 1, 'lead waives an automatic charge');
+select is((select count(*)::int from public.backlog_episodes where story_id = 'd3000000-0000-0000-0000-000000000002'
+  and ep = '7' and deleted_at is null), 1, 'waived ep stays in the backlog');
+select is(public.rc($q$update public.coin_usage set deleted_at = null
+  where story_id = 'd3000000-0000-0000-0000-000000000002' and eps = '{7}'$q$), 1, 'lead restores the charge');
+select act_none();
 
 -- totals
 select act_as('lead2@test.local');

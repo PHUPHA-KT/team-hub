@@ -31,13 +31,16 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
   const confirm = useConfirm()
   const finish = useFinishEp()
   const [text, setText] = useState('')
+  const [free, setFree] = useState(false)
   const foreign = hasForeignBacklog(story)
   const groups = backlogByOwner(story)
 
   async function add() {
     const eps = parseEpisodeInput(text)
     if (eps.length === 0) return void toast.error('ใส่เลขตอน หรือชื่อตอน เช่น 12, 9.5, พิเศษ')
-    if ((await addBacklog(story.id, eps)) !== null) setText('')
+    if ((await addBacklog(story.id, eps, free)) === null) return
+    setText('')
+    setFree(false) // one-off: leaving it ticked would silently skip the next paid episode
   }
 
   async function remove(id: string, ep: string) {
@@ -97,6 +100,10 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
             <Input id="backlog-add" value={text} placeholder="เช่น 12, 13, 9.5, พิเศษ" onChange={(e) => setText(e.target.value)} />
             <Button type="submit">เพิ่ม</Button>
           </div>
+          <label className="flex w-fit items-center gap-2 py-1 text-sm">
+            <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
+            ไม่คิดเหรียญ (ตอนฟรี)
+          </label>
         </form>
 
         <DialogFooter>

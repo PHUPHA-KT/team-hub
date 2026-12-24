@@ -240,8 +240,9 @@ export async function setStatus(storyId: string, key: string, status: Status): P
   return true
 }
 
-export async function addBacklog(storyId: string, eps: string[]): Promise<number | null> {
-  const { data, error } = await call('add_backlog', { p_story: storyId, p_eps: eps })
+/** `free` queues the episodes without charging coins (free specials). */
+export async function addBacklog(storyId: string, eps: string[], free = false): Promise<number | null> {
+  const { data, error } = await call('add_backlog', { p_story: storyId, p_eps: eps, ...(free && { p_free: true }) })
   if (error) {
     fail(error)
     return null

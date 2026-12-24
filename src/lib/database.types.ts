@@ -508,7 +508,7 @@ isOneToOne: true
           }
           Functions: {
             "add_backlog":
-{ Args: { "p_eps": (string)[],"p_story": string }; Returns: number
+{ Args: { "p_eps": (string)[],"p_free"?: boolean,"p_story": string }; Returns: number
                            },
 "admin_link_account":
 { Args: { "p_person": string,"p_user": string }; Returns: undefined
