@@ -217,6 +217,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ledger_keys": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"key_hash": string,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"key_hash": string,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"key_hash"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ledger_keys_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: true
+      referencedRelation: "team_ledgers"
+      referencedColumns: ["team_id"]
+    }
+                  ]
                 },"new_stories": {
                   Row: {
                     "chain_id": string,"code": string,"code_keys": (string)[] | null,"created_at": string | null,"created_by": string | null,"days": (string)[],"deleted_at": string | null,"dl_link": string,"done_at": string | null,"from_schedule_id": string | null,"gdrive": string,"id": string,"legacy_id": string | null,"link": string,"month_dates": (number)[],"promoted_story_id": string | null,"split": Json | null,"team_id": string,"updated_at": string | null
@@ -387,6 +407,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_ledgers": {
+                  Row: {
+                    "created_at": string,"sheet_url": string,"summary": Json | null,"synced_at": string | null,"team_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"sheet_url"?: string,"summary"?: Json | null,"synced_at"?: string | null,"team_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"sheet_url"?: string,"summary"?: Json | null,"synced_at"?: string | null,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_ledgers_team_id_fkey"
+      columns: ["team_id"]
+isOneToOne: true
+      referencedRelation: "teams"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"team_members": {
                   Row: {
                     "created_at": string,"person_id": string,"role": string,"team_id": string
@@ -490,6 +530,9 @@ isOneToOne: true
 "assert_can_work_new":
 { Args: { "p_id": string }; Returns: string
                            },
+"assert_ledger_manager":
+{ Args: { "p_team": string }; Returns: undefined
+                           },
 "bkk_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -568,6 +611,21 @@ isOneToOne: true
                            },
 "lead_can_edit_person":
 { Args: { "p_person": string }; Returns: boolean
+                           },
+"ledger_new_key":
+{ Args: { "p_team": string }; Returns: string
+                           },
+"ledger_pull":
+{ Args: { "p_key": string }; Returns: Json
+                           },
+"ledger_push":
+{ Args: { "p_key": string,"p_summary": Json,"p_url": string }; Returns: string
+                           },
+"ledger_team_of":
+{ Args: { "p_key": string }; Returns: string
+                           },
+"ledger_unlink":
+{ Args: { "p_team": string }; Returns: undefined
                            },
 "link_host":
 { Args: { "p_link": string }; Returns: string

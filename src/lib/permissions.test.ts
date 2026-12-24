@@ -17,9 +17,9 @@ describe('permissions', () => {
   it('member sees only the 6 work items', () => {
     expect(navItems(memberMe).map((i) => i.key)).toEqual(['today', 'recurring', 'calendar', 'new', 'schedule', 'all'])
   })
-  it('lead sees all 12 in order', () => {
+  it('lead sees all 13 in order', () => {
     expect(navItems(lead1Me).map((i) => i.key)).toEqual([
-      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'history', 'trash', 'expenses', 'income', 'reports', 'admin',
+      'today', 'recurring', 'calendar', 'new', 'schedule', 'all', 'history', 'trash', 'expenses', 'income', 'ledger', 'reports', 'admin',
     ])
     expect(navItems(lead1Me).find((i) => i.key === 'admin')).toMatchObject({ label: '⚙ หลังบ้าน', path: '/admin', group: 'admin' })
   })

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { selectAll } from '@/lib/supabaseQuery'
 
-/** Every public table except audit_log, with every primary-key column (a total order keeps .range() paging stable). */
+/** Every public table except audit_log and the ledger tables (their data lives in the Google Sheets), with every primary-key column (a total order keeps .range() paging stable). */
 const ORDER_BY: Record<string, string[]> = {
   app_state: ['key'],
   backlog_episodes: ['id'],

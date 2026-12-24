@@ -17,6 +17,7 @@ export const REALTIME_TABLES: Record<string, string | string[]> = {
   coin_usage: ['coinUsage', 'reports'],
   income: ['income', 'reports'],
   coin_platforms: 'coinPlatforms',
+  team_ledgers: 'teamLedgers',
 }
 
 /** Mount once, while signed in. */
