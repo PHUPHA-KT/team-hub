@@ -5,6 +5,7 @@ import { useTeams } from '@/features/admin/teams/api'
 import { useStories } from '@/features/work/api'
 import { LastEpBadge } from '@/features/work/components/LastEpBadge'
 import { SourceBadge } from '@/features/work/components/SourceBadge'
+import { TeamBadge } from '@/features/work/components/TeamBadge'
 import { isLeadOf } from '@/lib/permissions'
 import { DROP_META } from '@/lib/work/colors'
 import { linkHostLabel, nameMatches, safeUrl } from '@/lib/work/stories'
@@ -108,7 +109,10 @@ export function AllStoriesPage() {
               const drop = s.dropped ? DROP_META[s.dropped] : null
               return (
                 <tr key={s.id} data-testid={`all-row-${s.id}`} className={`border-b border-border last:border-0 align-top ${drop ? 'opacity-70' : ''}`}>
-                  <td className="px-3 py-2 font-mono" data-testid="code">{s.code || '—'}</td>
+                  <td className="px-3 py-2 font-mono">
+                    <div data-testid="code">{s.code || '—'}</div>
+                    {teams.length > 1 && <TeamBadge teams={teams} teamId={s.teamId} />}
+                  </td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap items-start gap-2">
                       <NameCell story={s} canEdit={isLeadOf(me, s.teamId)} />

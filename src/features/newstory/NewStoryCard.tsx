@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { agoLabel, group, progress } from '@/lib/newstory/progress'
 import { computeSplit, formatEps, type SplitMode } from '@/lib/newstory/split'
@@ -15,8 +16,8 @@ export interface NewStoryCardProps {
   canLead: boolean
   /** Ticks whose RPC is still in flight (personIds); their boxes stay disabled. */
   pendingTicks?: ReadonlySet<string>
-  /** Team name tag, shown when several teams are in view. */
-  teamTag?: string
+  /** Team badge, shown when several teams are in view. */
+  teamTag?: ReactNode
   /** Current time for the age label (real elapsed time, Ref §2). */
   now: Date
   onTick: (card: NewStory, personId: string, on: boolean) => void
@@ -55,6 +56,7 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
     <article aria-label={card.code} className="grid gap-2 rounded-lg border border-border bg-card p-3 text-card-foreground">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold">{card.code}</h3>
+        {teamTag}
         {daysPill}
         {card.link && <a className={linkCls} href={safeUrl(card.link)} target="_blank" rel="noopener noreferrer">🔗 ลิงก์</a>}
         {card.gdrive && <a className={linkCls} href={safeUrl(card.gdrive)} target="_blank" rel="noopener noreferrer">📁 Drive</a>}
@@ -66,7 +68,6 @@ export function NewStoryCard({ card, members, nameOf, canTick, canLead, pendingT
       {meta && <div className="text-xs text-muted-foreground">{meta}</div>}
 
       <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {teamTag && <span className="text-xs text-muted-foreground">{teamTag}</span>}
         {members.map((m) => (
           <TickBox key={m.personId} label={m.name} eps={eps?.[m.personId]} mode={card.split?.mode} on={m.personId in card.ticks} disabled={!canTick || !!pendingTicks?.has(m.personId)} onChange={(on) => onTick(card, m.personId, on)} />
         ))}

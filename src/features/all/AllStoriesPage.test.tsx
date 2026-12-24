@@ -18,11 +18,9 @@ vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m), err
 const meState: { data: Me | undefined } = { data: undefined }
 vi.mock('@/features/auth/useMe', () => ({ useMe: () => meState }))
 
-vi.mock('@/features/admin/teams/api', () => ({
-  useTeams: () => ({
-    data: [{ id: 't1', name: 'ทีม1', sort: 1, splitRotate: [], splitLast: null, helpers: [], members: [{ personId: 'p1', name: 'สมชาย', role: 'lead' }] }],
-  }),
-}))
+const team = (id: string, name: string) => ({ id, name, sort: 1, splitRotate: [], splitLast: null, helpers: [], members: id === 't1' ? [{ personId: 'p1', name: 'สมชาย', role: 'lead' }] : [] })
+const teamsState = { data: [team('t1', 'ทีม1')] }
+vi.mock('@/features/admin/teams/api', () => ({ useTeams: () => teamsState }))
 
 const state: { stories: Story[]; deleted: Story[] } = { stories: [], deleted: [] }
 const lcCheck = vi.fn()
@@ -81,6 +79,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  teamsState.data = [team('t1', 'ทีม1')]
   state.stories = []
   state.deleted = []
   ns.cards = []
@@ -88,6 +87,14 @@ beforeEach(() => {
 })
 
 describe('table', () => {
+  test('each row names its team when there are several', () => {
+    teamsState.data = [team('t1', 'ทีม1'), team('t2', 'ทีม 2')]
+    state.stories = [{ ...base, id: 'a', code: '1', name: 'ก' }, { ...base, id: 'b', code: '2', name: 'ข', teamId: 't2' }]
+    setup()
+    expect(within(screen.getByTestId('all-row-a')).getByText('ทีม1')).toBeTruthy()
+    expect(within(screen.getByTestId('all-row-b')).getByText('ทีม 2')).toBeTruthy()
+  })
+
   test('sorts codes numerically: 7-2 before 7-10', () => {
     state.stories = [{ ...base, id: 'a', code: '7-10', name: 'ก' }, { ...base, id: 'b', code: '7-2', name: 'ข' }]
     setup()

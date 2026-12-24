@@ -67,6 +67,21 @@ function setup() {
 const cardEl = (code: string) => screen.getByRole('article', { name: code })
 
 describe('NewStoriesPage', () => {
+  test('cards name their team only while several teams are in view', () => {
+    teamsState.data = [team1, { ...team1, id: 't2', name: 'ทีม 2', members: [] }]
+    state.cards = [A, { ...B, teamId: 't2' }]
+    meState.data = { ...meOf({ role: 'lead' }), isAdmin: true }
+    prefsState.prefs.viewTeamId = null
+    setup()
+    expect(within(cardEl('18-27')).getByText(team1.name)).toBeInTheDocument()
+    expect(within(cardEl('18-26')).getByText('ทีม 2')).toBeInTheDocument()
+  })
+
+  test('one team in view needs no team badge', () => {
+    setup()
+    expect(within(cardEl('18-27')).queryByText(team1.name)).not.toBeInTheDocument()
+  })
+
   test('groups render in order and done is collapsed', async () => {
     setup()
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '')

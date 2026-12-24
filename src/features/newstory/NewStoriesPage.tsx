@@ -5,6 +5,7 @@ import { useTeams } from '@/features/admin/teams/api'
 import { useMe, type Me } from '@/features/auth/useMe'
 import { usePrefs } from '@/features/shell/usePrefs'
 import { useConfirm } from '@/features/work/components/ConfirmDialog'
+import { TeamBadge } from '@/features/work/components/TeamBadge'
 import { useUndo } from '@/features/work/undo'
 import { isLeadOf } from '@/lib/permissions'
 import { group, isFinished, progress } from '@/lib/newstory/progress'
@@ -108,7 +109,7 @@ function NewStoriesView({ me }: { me: Me }) {
       canLead={!me.isBackup && isLeadOf(me, c.teamId)}
       now={now}
       pendingTicks={new Set([...pending].filter((k) => k.startsWith(`${c.id}:`)).map((k) => k.slice(c.id.length + 1)))}
-      teamTag={multiTeam ? teams.find((t) => t.id === c.teamId)?.name : undefined}
+      teamTag={multiTeam ? <TeamBadge teams={teams} teamId={c.teamId} /> : undefined}
       onTick={(card, p, on) => void tick(card, p, on)}
       onEdit={(card) => setDlg({ kind: 'form', card })}
       onDelete={(card) => void remove(card)}
