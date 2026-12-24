@@ -10,13 +10,14 @@ import { buildLedger } from './template'
 interface Script {
   buildSummary_: (d: unknown) => unknown
   mergeNames_: (rows: string[], names: string[], known?: string[]) => { put: { at: number; name: string }[]; left: number }
-  storyNames_: (s: { code: string; name: string }[]) => string[]
+  newStories_: (known: string[], s: { code: string; name: string }[]) => string[]
+  relabel_: (values: string[], formulas: string[], s: { code: string; name: string }[]) => { at: number; name: string }[]
   parseMonth_: (t: string) => { y: number; m: number } | null
   addMonths_: (r: { y: number; m: number }, n: number) => { y: number; m: number }
   roundName_: (r: { y: number; m: number }) => string
 }
 const code = readFileSync(path.join(import.meta.dirname, 'Code.gs'), 'utf8')
-const gs = vm.runInNewContext(`${code}\n;({ buildSummary_, mergeNames_, storyNames_, parseMonth_, addMonths_, roundName_ })`) as Script
+const gs = vm.runInNewContext(`${code}\n;({ buildSummary_, mergeNames_, newStories_, relabel_, parseMonth_, addMonths_, roundName_ })`) as Script
 /** Objects from another vm context have other prototypes; what is sent is JSON anyway. */
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -49,8 +50,15 @@ describe('Code.gs', () => {
   it('adds only names the sheet has never had, into free rows', () => {
     expect(json(gs.mergeNames_(['ก', '', 'ข', ''], ['ก', 'ค', 'จบแล้ว', 'ง', 'จ'], ['จบแล้ว']))).toEqual({ put: [{ at: 1, name: 'ค' }, { at: 3, name: 'ง' }], left: 1 })
   })
-  it('appends the code to equal story names', () => {
-    expect(json(gs.storyNames_([{ code: '1', name: 'x' }, { code: '2', name: 'x ' }, { code: '3', name: '' }]))).toEqual(['x [1]', 'x [2]', '3'])
+  it('adds only stories the sheet has under no form of their name', () => {
+    const site = [{ code: '1-1', name: 'ก' }, { code: '0-2', name: 'ข' }, { code: '3', name: 'ค ' }, { code: '4', name: 'ซ้ำ' }, { code: '5', name: 'ซ้ำ' }, { code: '6', name: 'ใหม่' }, { code: '', name: 'ไม่มีรหัส' }]
+    // Plain, under an older code, with the code appended, and one of two equal names.
+    expect(json(gs.newStories_(['ก', '1-2 · ข', 'ค [3]', '4 · ซ้ำ', ''], site))).toEqual(['5 · ซ้ำ', '6 · ใหม่', 'ไม่มีรหัส'])
+  })
+  it('puts codes on typed names only, and refreshes a changed code', () => {
+    const site = [{ code: '1-1', name: 'ก' }, { code: '0-2', name: 'ข' }, { code: '4', name: 'ซ้ำ' }, { code: '5', name: 'ซ้ำ' }]
+    const cells = ['ก', '1-2 · ข', 'ก', 'พิมพ์เอง', '', 'ซ้ำ', 'ซ้ำ [5]', '1-1 · ก']
+    expect(json(gs.relabel_(cells, ['', '', '=X', '', '', '', '', ''], site))).toEqual([{ at: 0, name: '1-1 · ก' }, { at: 1, name: '0-2 · ข' }, { at: 6, name: '5 · ซ้ำ' }])
   })
   it('reads and names rounds', () => {
     expect(json(gs.parseMonth_('12/2569'))).toEqual({ y: 2026, m: 12 })

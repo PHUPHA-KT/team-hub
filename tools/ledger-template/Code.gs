@@ -13,11 +13,13 @@ const ROUND_TAB = /^25-(\d{2})-(\d{4})$/;
 const ROUNDS = 12, SITES = 5, STORY_ROW = 12, TOTAL_COL = 14;
 const MONTH_ROW = 6, MEMBER_ROW = 9, MEMBERS = 12, PEOPLE_ROW = 33;
 const LATEST_COLS = [3, 6, 9, 12];
+const SEP = ' · ';
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('บัญชีทีม')
     .addItem('ส่งยอดขึ้นเว็บตอนนี้', 'sendNow')
     .addItem('ดึงสมาชิกและเรื่องใหม่จากเว็บ', 'pullNames')
+    .addItem('ใส่รหัสหน้าชื่อเรื่อง', 'labelCodes')
     .addSeparator()
     .addItem('เชื่อมกับเว็บ', 'connect')
     .addItem('เลิกส่งขึ้นเว็บ', 'disconnect')
@@ -68,6 +70,26 @@ function pullNames() {
     ui.alert(added);
   } catch (e) {
     ui.alert('ดึงชื่อไม่สำเร็จ', e.message, ui.ButtonSet.OK);
+  }
+}
+
+/** Same change in every tab, so the rounds keep finding each other's rows. */
+function labelCodes() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const ss = SpreadsheetApp.getActive(), stories = call_('ledger_pull', { p_key: key_() }).stories;
+    const done = {};
+    [ss.getSheetByName(TAB.base)].concat(roundTabs_(ss)).forEach((s) => {
+      const range = s.getRange(STORY_ROW, 1, s.getLastRow() - STORY_ROW + 1, 1);
+      relabel_(range.getValues().map((r) => r[0]), range.getFormulas().map((r) => r[0]), stories).forEach((c) => {
+        range.getCell(c.at + 1, 1).setValue(c.name);
+        done[c.name] = true;
+      });
+    });
+    onEdit();
+    ui.alert('ใส่รหัสแล้ว ' + Object.keys(done).length + ' เรื่อง');
+  } catch (e) {
+    ui.alert('ใส่รหัสไม่สำเร็จ', e.message, ui.ButtonSet.OK);
   }
 }
 
@@ -197,7 +219,7 @@ function addNames_(ss, info) {
   // A row is free only if it is empty from the target round onwards.
   const rows = all[t].map((_, r) => all.slice(t).map((c) => c[r]).find((v) => v !== '') || '');
   const known = [].concat.apply([], all);
-  const stories = mergeNames_(rows, storyNames_(info.stories), known);
+  const stories = mergeNames_(rows, newStories_(known, info.stories), known);
   stories.put.forEach((p) => target.getRange(STORY_ROW + p.at, 1).setValue(p.name));
 
   const full = members.left + stories.left;
@@ -213,12 +235,41 @@ function mergeNames_(rows, names, known) {
   return { put: missing.slice(0, free.length).map((n, i) => ({ at: free[i], name: n })), left: Math.max(0, missing.length - free.length) };
 }
 
-/** Rounds match stories by name, so equal names get their code appended. */
-function storyNames_(stories) {
-  const clean = stories.map((s) => ({ code: s.code, name: String(s.name || '').trim() || s.code })).filter((s) => s.name);
-  const count = {};
-  clean.forEach((s) => { count[s.name] = (count[s.name] || 0) + 1; });
-  return clean.map((s) => (count[s.name] > 1 && s.code ? s.name + ' [' + s.code + ']' : s.name));
+/** "code · name" in one cell: rounds match stories by this whole text. */
+function storyLabel_(s) {
+  return s.code ? s.code + SEP + s.name : s.name;
+}
+function cleanStories_(stories) {
+  return stories.map((s) => ({ code: String(s.code || '').trim(), name: String(s.name || '').trim() || String(s.code || '').trim() })).filter((s) => s.name);
+}
+/** Finds the website story a cell stands for. The name decides, as codes change; the code only tells equal names apart. */
+function storyFinder_(stories) {
+  const byName = {}, exact = {};
+  stories.forEach((s) => {
+    (byName[s.name] = byName[s.name] || []).push(s);
+    exact[storyLabel_(s)] = s;
+    if (s.code) exact[s.name + ' [' + s.code + ']'] = s;
+  });
+  const only = (name) => (byName[name] && byName[name].length === 1 ? byName[name][0] : null);
+  return (cell) => {
+    const t = String(cell).trim(), at = t.indexOf(SEP);
+    return exact[t] || only(t) || (at > 0 ? only(t.slice(at + SEP.length)) : null);
+  };
+}
+/** Labels of the stories that none of the sheet's names stands for. */
+function newStories_(known, stories) {
+  const clean = cleanStories_(stories), find = storyFinder_(clean), have = known.map(find);
+  return clean.filter((s) => have.indexOf(s) < 0).map(storyLabel_);
+}
+/** Typed names whose label differs: [{ at, name }]. Formula cells follow the tab they read. */
+function relabel_(values, formulas, stories) {
+  const find = storyFinder_(cleanStories_(stories)), out = [];
+  values.forEach((v, i) => {
+    if (v === '' || formulas[i]) return;
+    const s = find(v);
+    if (s && storyLabel_(s) !== v) out.push({ at: i, name: storyLabel_(s) });
+  });
+  return out;
 }
 
 // ---------- formulas ----------
