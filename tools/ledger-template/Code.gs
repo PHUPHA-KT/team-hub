@@ -253,7 +253,10 @@ function storyFinder_(stories) {
   const only = (name) => (byName[name] && byName[name].length === 1 ? byName[name][0] : null);
   return (cell) => {
     const t = String(cell).trim(), at = t.indexOf(SEP);
-    return exact[t] || only(t) || (at > 0 ? only(t.slice(at + SEP.length)) : null);
+    // People also type the code themselves: "3-18-92 name".
+    const typed = t.match(/^(\d+(?:-\d+)+)[\s·:.|-]+(.+)$/);
+    return exact[t] || only(t) || (at > 0 ? only(t.slice(at + SEP.length)) : null)
+      || (typed ? exact[typed[1] + SEP + typed[2]] || only(typed[2]) : null);
   };
 }
 /** Labels of the stories that none of the sheet's names stands for. */

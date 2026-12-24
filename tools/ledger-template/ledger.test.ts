@@ -60,6 +60,12 @@ describe('Code.gs', () => {
     const cells = ['ก', '1-2 · ข', 'ก', 'พิมพ์เอง', '', 'ซ้ำ', 'ซ้ำ [5]', '1-1 · ก']
     expect(json(gs.relabel_(cells, ['', '', '=X', '', '', '', '', ''], site))).toEqual([{ at: 0, name: '1-1 · ก' }, { at: 1, name: '0-2 · ข' }, { at: 6, name: '5 · ซ้ำ' }])
   })
+  it('knows a code someone typed by hand', () => {
+    const site = [{ code: '3-18-92', name: 'ก ข' }, { code: '1-1', name: 'ซ้ำ' }, { code: '1-2', name: 'ซ้ำ' }]
+    const cells = ['3-18-92 ก ข', '1-2 - ซ้ำ', '7 วัน']
+    expect(json(gs.newStories_(cells, site))).toEqual(['1-1 · ซ้ำ'])
+    expect(json(gs.relabel_(cells, ['', '', ''], site))).toEqual([{ at: 0, name: '3-18-92 · ก ข' }, { at: 1, name: '1-2 · ซ้ำ' }])
+  })
   it('reads and names rounds', () => {
     expect(json(gs.parseMonth_('12/2569'))).toEqual({ y: 2026, m: 12 })
     expect(json(gs.parseMonth_('25-12-2569'))).toEqual({ y: 2026, m: 12 })
