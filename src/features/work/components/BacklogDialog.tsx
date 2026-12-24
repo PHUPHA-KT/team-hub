@@ -102,7 +102,7 @@ export function BacklogDialog({ story, nameOf, onClose }: BacklogDialogProps) {
           </div>
           <label className="flex w-fit items-center gap-2 py-1 text-sm">
             <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
-            ไม่คิดเหรียญ (ตอนฟรี)
+            ตอนพิเศษ (ไม่คิดเหรียญ)
           </label>
         </form>
 
