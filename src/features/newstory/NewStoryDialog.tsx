@@ -53,6 +53,9 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
   // null = not picked yet: the default follows the teams as they load, so it is never '' once a team exists.
   const [teamPick, setTeamPick] = useState<string | null>(null)
   const teamId = teamPick ?? seed?.teamId ?? writable.find((t) => t.id === prefs.viewTeamId)?.id ?? writable[0]?.id ?? ''
+  // Ticks belong to the members of the card's team, so a ticked card cannot change team.
+  const ticked = Object.keys(card?.ticks ?? {}).length > 0
+  const teamChanged = card !== null && teamId !== card.teamId
   const [code, setCode] = useState(seed?.code ?? '')
   const [link, setLink] = useState(seed?.link ?? '')
   const [gdrive, setGdrive] = useState(seed?.gdrive ?? '')
@@ -128,11 +131,18 @@ export function NewStoryDialog({ card, initial, fromScheduleId, title, onClose }
             <DialogHeader>
               <DialogTitle>{title ?? (card ? 'แก้ไขเรื่องเปิดใหม่' : 'เพิ่มเรื่องเปิดใหม่')}</DialogTitle>
             </DialogHeader>
-            {!card && writable.length > 1 && (
+            {!card?.promotedStoryId && writable.length > 1 && (
               <Field id="nd-team" label="ทีม">
-                <select id="nd-team" className={selectCls} value={teamId} onChange={(e) => setTeamPick(e.target.value)}>
+                <select id="nd-team" className={selectCls} value={teamId} disabled={ticked} onChange={(e) => setTeamPick(e.target.value)}>
                   {writable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
+                {ticked && <p className="text-xs text-muted-foreground">มีคนติ๊กแล้ว เปลี่ยนทีมไม่ได้ — เอาติ๊กออกให้หมดก่อน</p>}
+                {teamChanged && (
+                  <p className="text-xs text-muted-foreground">
+                    ถ้าลงเหรียญที่ซื้อไว้ตอนเพิ่มเรื่อง เหรียญจะยังอยู่กับทีมเดิม ต้องไปแก้เองที่หน้าค่าใช้จ่าย
+                    {card.split && ' · แบ่งตอนไว้ให้คนทีมเดิม ย้ายแล้วต้องแบ่งใหม่'}
+                  </p>
+                )}
               </Field>
             )}
             <Field id="nd-code" label="รหัส/ชื่อเรื่อง">

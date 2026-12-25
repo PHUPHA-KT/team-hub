@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { meOf, team1 } from './fixtures'
+import { card, meOf, team1 } from './fixtures'
 import { NewStoryDialog } from './NewStoryDialog'
 
 const toastError = vi.fn()
@@ -124,12 +124,33 @@ describe('NewStoryDialog', () => {
     expect(screen.getByRole('button', { name: 'บันทึก' })).toBeDisabled()
   })
 
-  test('the team select shows when adding but not when editing', () => {
-    const { unmount } = open()
-    expect(screen.getByLabelText('ทีม')).toBeInTheDocument()
-    unmount()
-    open({ card: { id: 'c1', teamId: 't1', code: '18-27', link: '', gdrive: '', days: [], monthDates: [], chainId: 'x' } as never })
-    expect(screen.queryByLabelText('ทีม')).not.toBeInTheDocument()
+  describe('fixing the team of an existing card', () => {
+    test('saves the new team and warns that recorded coins stay behind', async () => {
+      open({ card: card({ id: 'c1', code: '18-27' }) })
+      expect(screen.queryByText(/เหรียญจะยังอยู่กับทีมเดิม/)).not.toBeInTheDocument()
+      await userEvent.selectOptions(screen.getByLabelText('ทีม'), 't2')
+      expect(screen.getByText(/เหรียญจะยังอยู่กับทีมเดิม/)).toBeInTheDocument()
+      expect(screen.queryByText(/ต้องแบ่งใหม่/)).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+      expect(api.updateNewStory).toHaveBeenCalledWith('c1', expect.objectContaining({ teamId: 't2' }))
+    })
+
+    test('a split card also says to split again', async () => {
+      open({ card: card({ id: 'c1', code: '18-27', split: { from: 1, to: 6, order: ['p1'], mode: 'zigzag' } as never }) })
+      await userEvent.selectOptions(screen.getByLabelText('ทีม'), 't2')
+      expect(screen.getByText(/ต้องแบ่งใหม่/)).toBeInTheDocument()
+    })
+
+    test('a ticked card keeps its team', () => {
+      open({ card: card({ id: 'c1', code: '18-27', ticks: { p1: '2026-12-10T05:00:00.000Z' } }) })
+      expect(screen.getByLabelText('ทีม')).toBeDisabled()
+      expect(screen.getByText(/เอาติ๊กออกให้หมดก่อน/)).toBeInTheDocument()
+    })
+
+    test('a promoted card has no team select', () => {
+      open({ card: card({ id: 'c1', code: '18-27', promotedStoryId: 's9' }) })
+      expect(screen.queryByLabelText('ทีม')).not.toBeInTheDocument()
+    })
   })
 
   test('saves the download link', async () => {
