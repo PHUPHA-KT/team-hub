@@ -45,7 +45,7 @@ vi.mock('@/features/newstory/api', () => ({
 
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 const baseMe: Me = { userId: 'u1', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p1', name: 'สมชาย' }, teams: [] }

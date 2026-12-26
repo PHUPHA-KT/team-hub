@@ -48,7 +48,7 @@ vi.mock('./excel', () => excel)
 
 const story = (o: Partial<Story> & Pick<Story, 'id' | 'code'>): Story => ({
   teamId: 't1', personId: null, name: `ชื่อ ${o.code}`, origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [], ...o,
 })
 const use = (o: Partial<CoinUse>): CoinUse => ({

@@ -11,7 +11,7 @@ vi.mock('@/features/work/api', () => ({ setStatus: vi.fn(), setStoryLinks: vi.fn
 
 const story: Story = {
   id: 's1', teamId: 't1', personId: 'p1', code: '7-1', name: 'เรื่องหนึ่ง', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 const me = (o: Partial<Me>): Me => ({ userId: 'u', email: 'a@test.local', isAdmin: false, isBackup: false, person: { id: 'p9', name: 'x' }, teams: [], ...o })

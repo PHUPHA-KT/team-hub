@@ -66,6 +66,7 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
   const [dates, setDates] = useState(story?.monthDates.join(', ') ?? init?.dates ?? '')
   const [link, setLink] = useState(story?.link ?? init?.link ?? '')
   const [gdrive, setGdrive] = useState(story?.gdrive ?? init?.gdrive ?? '')
+  const [note, setNote] = useState(story?.note ?? '')
   const [coins, setCoins] = useState(story?.coinsPerEp ? String(story.coinsPerEp) : '')
   const [busy, setBusy] = useState(false)
   const [reassign, setReassign] = useState<null | { patch: Partial<StoryInput>; to: { personId: string | null; teamId: string; days: DayName[] } }>(null)
@@ -117,6 +118,7 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
       monthDatesSince: byDate ? story?.monthDatesSince ?? workDay().ymd : null,
       link: link.trim(),
       gdrive: gdrive.trim(),
+      note: note.trim(),
       coinsPerEp: coinsNum > 0 ? coinsNum : null,
     }
     if (!story && promote) {
@@ -204,6 +206,18 @@ export function StoryDialog({ story, teams, defaultTeamId, promote, onClose }: S
             <Field id="sd-drive" label="ลิงก์ Google Drive (ไม่บังคับ)">
               <Input id="sd-drive" value={gdrive} placeholder="https://drive.google.com/..." onChange={(e) => setGdrive(e.target.value)} />
             </Field>
+            {/* A promoted card has no note yet; add it afterwards from the edit dialog. */}
+            {!promote && (
+              <Field id="sd-note" label="หมายเหตุ (ไม่บังคับ — ขึ้นตอนชี้ที่เรื่องในตารางงาน)">
+                <textarea
+                  id="sd-note"
+                  rows={3}
+                  className="w-full rounded-lg border border-input bg-transparent p-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Field>
+            )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit" disabled={busy}>บันทึก</Button>

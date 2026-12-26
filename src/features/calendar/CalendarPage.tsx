@@ -20,6 +20,7 @@ import { DAY_ORDER, WEEKDAYS, isPaused, thaiDateLabel, workDay } from '@/lib/wor
 import { dayLabel, planMove } from './moveRules'
 import { ExportMenu, ExportSurface } from './CalendarExport'
 import { exportFileName, exportHeader, type ExportKind } from './exportNames'
+import { NoteTip, useNoteTip } from './NoteTip'
 import { useCalendarDrag, type ChipRef } from './useCalendarDrag'
 
 export function CalendarPage() {
@@ -45,6 +46,8 @@ function readMode(): Mode {
     return 'team'
   }
 }
+/** Amber, because red already marks a story with pending episodes. */
+const NOTE_FRAME = 'border-amber-500'
 const NEW_PREFIX = 'new:'
 const nameOfStory = (s: Story) => displayName(s) || s.code
 const chipText = (s: Story) => (s.code ? `${s.code}-${displayName(s)}` : displayName(s))
@@ -66,6 +69,7 @@ function CalendarView({ me }: { me: Me }) {
   const { data: schedule = [] } = useSchedule()
   const confirm = useConfirm()
   const undo = useUndo()
+  const { tip, handlers: noteHandlers } = useNoteTip()
 
   const [selected, setSelected] = useState<ChipRef | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
@@ -194,14 +198,14 @@ function CalendarView({ me }: { me: Me }) {
     // The export copy is static: no test ids / data-chip-* (the drag hook would pick them up), no handlers, no clamping.
     const live = ex
       ? {}
-      : { 'data-testid': `chip-${s.id}-${day}`, 'data-chip-id': s.id, 'data-chip-day': day, 'data-draggable': movable ? 'true' : undefined, title, onDoubleClick: movable ? () => setEditId(s.id) : undefined }
+      : { 'data-testid': `chip-${s.id}-${day}`, 'data-chip-id': s.id, 'data-chip-day': day, 'data-draggable': movable ? 'true' : undefined, title: s.note ? undefined : title, onDoubleClick: movable ? () => setEditId(s.id) : undefined, ...(s.note && noteHandlers(s.id)) }
     return (
       <div
         key={`${s.id}:${day}`}
         {...live}
-        className={`${ex ? '' : 'line-clamp-2'} break-all rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${cue} ${movable && !ex ? 'cursor-grab bg-card hover:border-primary' : ex ? 'bg-card' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
+        className={`${ex ? '' : 'line-clamp-2'} break-all rounded-md border px-2 py-1 text-xs select-none [-webkit-touch-callout:none] ${s.note ? NOTE_FRAME : ''} ${cue} ${movable && !ex ? `cursor-grab bg-card ${s.note ? '' : 'hover:border-primary'}` : ex ? 'bg-card' : 'bg-muted'} ${isSel ? 'ring-2 ring-primary' : ''}`}
       >
-        <span>{prefix}{paused ? '⏸ ' : ''}{chipText(s)}</span>
+        <span>{prefix}{s.note && '📝 '}{paused ? '⏸ ' : ''}{chipText(s)}</span>
         {multi && <span className="ml-1 text-muted-foreground">×{weekEpCount(s)}/สัปดาห์</span>}
         {byDate && <span className="ml-1 text-muted-foreground">📅 {s.monthDates.join('·')}</span>}
         {s.backlog.length > 0 && (
@@ -333,11 +337,12 @@ function CalendarView({ me }: { me: Me }) {
                       key={s.id}
                       data-testid={ex ? undefined : `mine-row-${s.id}-${day}`}
                       onDoubleClick={!ex && canMove(s) ? () => setEditId(s.id) : undefined}
-                      className="flex items-center gap-2 text-sm"
+                      {...(!ex && s.note && noteHandlers(s.id))}
+                      className={`flex items-center gap-2 text-sm ${s.note ? `rounded-md border px-1.5 py-0.5 ${NOTE_FRAME}` : ''}`}
                     >
                       <span className={`size-2 shrink-0 rounded-full ${dot}`} />
-                      <span className={`min-w-0 flex-1 ${ex ? 'break-words' : 'truncate'}`} title={`${s.code} ${nameOfStory(s)}`}>
-                        {isPaused(s.pauseUntil) && '⏸ '}{s.code} {displayName(s)}
+                      <span className={`min-w-0 flex-1 ${ex ? 'break-words' : 'truncate'}`} title={s.note ? undefined : `${s.code} ${nameOfStory(s)}`}>
+                        {s.note && '📝 '}{isPaused(s.pauseUntil) && '⏸ '}{s.code} {displayName(s)}
                       </span>
                       {s.backlog.length > 0 && <span className="shrink-0 text-xs text-destructive">ค้าง {s.backlog.length}</span>}
                     </div>
@@ -351,6 +356,7 @@ function CalendarView({ me }: { me: Me }) {
     )
   }
 
+  const tipStory = tip ? stories.find((s) => s.id === tip.id && s.note) : undefined
   const editStory = editId ? fetched.find((s) => s.id === editId) : undefined
   const leadable = teams.filter((t) => isLeadOf(me, t.id))
   const own = ask ? ask.story.backlog.filter((e) => epOwner(ask.story, e) === ask.story.personId) : []
@@ -381,6 +387,7 @@ function CalendarView({ me }: { me: Me }) {
       <div className="flex flex-wrap gap-2 text-xs">
         <span className="rounded-full border border-border px-2 py-0.5">เรื่อง ×3/สัปดาห์ ลงหลายวันต่อสัปดาห์</span>
         <span className="rounded-full border border-border px-2 py-0.5">เรื่อง 📅 8·18·28 ลงตามวันที่ของเดือน</span>
+        <span className={`rounded-full border px-2 py-0.5 ${NOTE_FRAME}`}>📝 มีหมายเหตุ ชี้ค้างไว้ (มือถือแตะ) เพื่ออ่าน</span>
       </div>
 
       {mode === 'team' && (tray.length > 0 || newTray.length > 0) && (
@@ -395,6 +402,7 @@ function CalendarView({ me }: { me: Me }) {
 
       {mode === 'team' ? renderTeamGrid() : renderMine()}
 
+      {tip && tipStory && <NoteTip anchor={tip.el} title={chipText(tipStory)} note={tipStory.note} />}
       {exporting && (
         <ExportSurface
           header={exportHeader({ teamName: viewTeamId ? teams.find((t) => t.id === viewTeamId)?.name : null, personName: exporting === 'mine' ? me.person?.name : null })}

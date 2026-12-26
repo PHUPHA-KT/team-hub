@@ -62,7 +62,7 @@ const nc = (id: string, code: string, o: Partial<(typeof nsState.cards)[number]>
 
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 const mine: Story = { ...base, id: 'm1', code: '7-1', name: 'เรื่องของฉัน' }

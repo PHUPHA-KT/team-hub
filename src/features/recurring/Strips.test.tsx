@@ -28,7 +28,7 @@ const NOW = new Date('2026-12-16T14:00:00Z')
 
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 const nameOf = (id: string | null) => ({ p1: 'สมชาย', p2: 'สมศรี' })[id ?? ''] ?? ''

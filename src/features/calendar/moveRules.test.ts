@@ -4,7 +4,7 @@ import { planMove } from './moveRules'
 
 const base: Story = {
   id: 's1', teamId: 't1', personId: 'p1', code: '7-1', name: 'เรื่องทดสอบ', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 

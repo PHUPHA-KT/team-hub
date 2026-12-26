@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me } from '@/features/auth/useMe'
 import type { Story, StatusMap } from '@/features/work/types'
@@ -49,7 +49,7 @@ vi.mock('@/features/work/api', () => ({
 
 const base: Story = {
   id: '', teamId: 't1', personId: 'p1', code: '', name: '', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null, backlog: [],
 }
 const s1: Story = { ...base, id: 's1', code: '7-1', name: 'เรื่องแรก' }
@@ -103,6 +103,43 @@ describe('CalendarPage', () => {
     expect(screen.getByTestId('chip-s1-จันทร์').textContent).toContain('7-1-เรื่องแรก')
     expect(screen.getByTestId('chip-s2-อังคาร').textContent).toContain('×2/สัปดาห์')
     expect(screen.getByTestId('chip-s2-ศุกร์')).toBeTruthy()
+  })
+
+  describe('notes', () => {
+    const noted: Story = { ...s1, note: 'รอไฟล์จากต้นทาง' }
+
+    test('resting on a noted chip shows its note, leaving hides it', async () => {
+      storyState.stories = [noted, s2]
+      const { user } = setup(member)
+      const chip = screen.getByTestId('chip-s1-จันทร์')
+      expect(chip.className).toContain('border-amber-500')
+      expect(screen.getByTestId('chip-s2-อังคาร').className).not.toContain('border-amber-500')
+      expect(screen.queryByText('รอไฟล์จากต้นทาง')).not.toBeInTheDocument()
+      await user.hover(chip)
+      expect(await screen.findByText('รอไฟล์จากต้นทาง')).toBeInTheDocument()
+      await user.unhover(chip)
+      await waitFor(() => expect(screen.queryByText('รอไฟล์จากต้นทาง')).not.toBeInTheDocument())
+    })
+
+    test('pressing the chip (a drag starts) hides the note', async () => {
+      storyState.stories = [noted]
+      const { user } = setup(lead)
+      const chip = screen.getByTestId('chip-s1-จันทร์')
+      await user.hover(chip)
+      await screen.findByText('รอไฟล์จากต้นทาง')
+      fireEvent.pointerDown(chip)
+      await waitFor(() => expect(screen.queryByText('รอไฟล์จากต้นทาง')).not.toBeInTheDocument())
+    })
+
+    test('a tap shows the note on touch screens, also in ของฉัน', async () => {
+      localStorage.setItem('teamhub.calendar.mode', 'mine')
+      storyState.stories = [noted]
+      setup(member)
+      const click = new MouseEvent('click', { bubbles: true })
+      Object.defineProperty(click, 'pointerType', { value: 'touch' })
+      act(() => void screen.getByTestId('mine-row-s1-จันทร์').dispatchEvent(click))
+      expect(await screen.findByText('รอไฟล์จากต้นทาง')).toBeInTheDocument()
+    })
   })
 
   describe('modes', () => {

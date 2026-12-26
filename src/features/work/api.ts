@@ -24,14 +24,14 @@ export interface LcPrev {
 export type StoryInput = Pick<
   Story,
   'teamId' | 'personId' | 'code' | 'name' | 'origName' | 'days' | 'monthDates' | 'monthDatesSince' | 'link' | 'gdrive' | 'lastEp' | 'coinsPerEp'
->
+> & Partial<Pick<Story, 'note'>>
 
 // ── Reads ───────────────────────────────────────────────────────────────────
 
 interface BacklogRow { id: string; ep: string; ep_key: string; owner_person_id: string | null; done_at: string | null; deleted_at: string | null }
 interface StoryRow {
   id: string; team_id: string; person_id: string | null; code: string; name: string; orig_name: string
-  days: string[]; month_dates: number[]; month_dates_since: string | null; link: string; gdrive: string
+  days: string[]; month_dates: number[]; month_dates_since: string | null; link: string; gdrive: string; note: string
   last_ep: string | null; coins_per_ep: number | null; dropped: string | null; pause_until: string | null
   lc_checked_at: string | null; lc_checked_by: string | null; lc_found: boolean
   season_checked_at: string | null; season_checked_by: string | null
@@ -39,7 +39,7 @@ interface StoryRow {
 }
 
 const STORY_COLS =
-  'id, team_id, person_id, code, name, orig_name, days, month_dates, month_dates_since, link, gdrive, last_ep, coins_per_ep, dropped, pause_until, lc_checked_at, lc_checked_by, lc_found, season_checked_at, season_checked_by, backlog_episodes(id, ep, ep_key, owner_person_id, done_at, deleted_at)'
+  'id, team_id, person_id, code, name, orig_name, days, month_dates, month_dates_since, link, gdrive, note, last_ep, coins_per_ep, dropped, pause_until, lc_checked_at, lc_checked_by, lc_found, season_checked_at, season_checked_by, backlog_episodes(id, ep, ep_key, owner_person_id, done_at, deleted_at)'
 
 export function mapStory(r: StoryRow): Story {
   return {
@@ -54,6 +54,7 @@ export function mapStory(r: StoryRow): Story {
     monthDatesSince: r.month_dates_since,
     link: r.link,
     gdrive: r.gdrive,
+    note: r.note,
     lastEp: r.last_ep,
     coinsPerEp: r.coins_per_ep,
     dropped: r.dropped as DropReason | null,
@@ -286,7 +287,7 @@ export function storyColumns(p: Partial<StoryInput>): Record<string, unknown> {
   const m: [keyof StoryInput, string][] = [
     ['teamId', 'team_id'], ['personId', 'person_id'], ['code', 'code'], ['name', 'name'], ['origName', 'orig_name'],
     ['days', 'days'], ['monthDates', 'month_dates'], ['monthDatesSince', 'month_dates_since'], ['link', 'link'],
-    ['gdrive', 'gdrive'], ['lastEp', 'last_ep'], ['coinsPerEp', 'coins_per_ep'],
+    ['gdrive', 'gdrive'], ['note', 'note'], ['lastEp', 'last_ep'], ['coinsPerEp', 'coins_per_ep'],
   ]
   const out: Record<string, unknown> = {}
   for (const [k, col] of m) if (p[k] !== undefined) out[col] = p[k]

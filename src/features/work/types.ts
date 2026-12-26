@@ -32,6 +32,8 @@ export interface Story {
   monthDatesSince: string | null
   link: string
   gdrive: string
+  /** Free text shown on the schedule grid; '' = none. */
+  note: string
   lastEp: string | null
   coinsPerEp: number | null
   dropped: DropReason | null

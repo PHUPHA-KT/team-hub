@@ -27,7 +27,7 @@ const nameOf = (id: string | null) => ({ p1: 'สมชาย', p2: 'เหน�
 
 const story: Story = {
   id: 's1', teamId: 't1', personId: 'p1', code: '7-1', name: 'เรื่องหนึ่ง', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: '11', coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: '11', coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null,
   backlog: [{ id: 'e12', ep: '12', epKey: 'n:12', ownerPersonId: null }],
 }

@@ -28,7 +28,7 @@ const ep = (e: string, owner: string | null = null): BacklogEp => ({ id: `e${++n
 const story = (o: Partial<Story> = {}): Story => ({
   id: `s${++n}`, teamId: 't1', personId: 'pA', code: '7-1', name: 'ชื่อ', origName: '',
   days: ['จันทร์'], monthDates: [], monthDatesSince: null, link: '', gdrive: '', lastEp: null,
-  coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null, lcFound: false,
+  coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null, lcFound: false,
   seasonCheckedAt: null, seasonCheckedBy: null, backlog: [], ...o,
 })
 const WED_21 = new Date('2026-12-16T14:00:00Z') // Wed 21:00 BKK, week of 2026-12-14? (effective Wed)

@@ -37,7 +37,7 @@ const t1 = team('t1', 'ทีม1')
 
 const story: Story = {
   id: 's1', teamId: 't1', personId: 'p1', code: '7-1', name: 'เรื่องหนึ่ง', origName: '', days: ['จันทร์'], monthDates: [], monthDatesSince: null,
-  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, lcCheckedAt: null, lcCheckedBy: null,
+  link: '', gdrive: '', lastEp: null, coinsPerEp: null, dropped: null, pauseUntil: null, note: '', lcCheckedAt: null, lcCheckedBy: null,
   lcFound: false, seasonCheckedAt: null, seasonCheckedBy: null,
   backlog: [{ id: 'e1', ep: '12', epKey: 'n:12', ownerPersonId: null }],
 }
@@ -64,6 +64,17 @@ describe('StoryDialog', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึก' }))
     expect(toastError).toHaveBeenCalledWith('กรุณาใส่ชื่อเรื่อง (ชื่อแปลหรือต้นฉบับอย่างน้อย 1 ช่อง)')
     expect(api.createStory).not.toHaveBeenCalled()
+  })
+
+  test('the note loads, and saves trimmed', async () => {
+    const { user } = setup({ ...story, note: 'เดิม' })
+    const box = screen.getByLabelText(/^หมายเหตุ/)
+    expect(box).toHaveValue('เดิม')
+    await user.clear(box)
+    await user.type(box, ' รอไฟล์ ')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+    // The owner stays, so this is a plain update.
+    expect(api.updateStory).toHaveBeenCalledWith('s1', expect.objectContaining({ note: 'รอไฟล์' }))
   })
 
   test('ตามวันที่ unchecks weekdays; empty dates block save', async () => {
